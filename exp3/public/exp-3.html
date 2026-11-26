@@ -1,0 +1,2203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Library Cupboard Designer · Exp 3</title>
+  <style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: "Segoe UI", Tahoma, sans-serif;
+}
+
+body { background: #f1f5f9; color: #1e293b; padding: 20px; }
+.app { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.header, .panel, .viewport { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 2px 6px rgba(0, 0, 0, .04); }
+.header { padding: 16px 20px; }
+.header h1 { color: #0f172a; font-size: 1.4rem; }
+.header p { color: #64748b; font-size: .85rem; margin-top: 4px; }
+.layout { display: grid; grid-template-columns: 320px 1fr; gap: 20px; align-items: start; }
+.panel, .viewport { padding: 20px; }
+.panel { display: flex; flex-direction: column; gap: 16px; }
+.group { display: flex; flex-direction: column; gap: 6px; }
+.room-dimensions { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+.room-dim-group { gap: 3px; }
+.dimension-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 851px) { .dimension-grid { grid-template-columns: repeat(3, 1fr); } }
+.label { color: #0f172a; font-size: .88rem; font-weight: 700; }
+.hint { color: #94a3b8; font-size: .74rem; }
+.input {
+  width: 100%; padding: 9px 10px; color: #0f172a; font-size: .92rem; font-weight: 600;
+  border: 1px solid #cbd5e1; border-radius: 6px;
+}
+.input:disabled { background: #f1f5f9; color: #94a3b8; }
+.input:focus-visible { outline: 2px solid #b45309; outline-offset: 1px; }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn {
+  padding: 9px 4px; color: #475569; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px;
+  font-size: .8rem; font-weight: 600; text-align: center; cursor: pointer;
+}
+.btn:hover:not(:disabled) { background: #e2e8f0; color: #0f172a; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.active { background: #b45309; color: #fff; border-color: #78350f; }
+.btn:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+
+.generate-btn {
+  padding: 13px; border: none; border-radius: 8px; font-size: .95rem; font-weight: 800;
+  cursor: pointer; background: #0f172a; color: #fff; letter-spacing: .2px;
+}
+.generate-btn:hover:not(:disabled) { background: #1e293b; }
+.generate-btn:disabled { opacity: .5; cursor: default; }
+.generate-btn:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+
+.error { color: #b91c1c; font-size: .8rem; background: #fee2e2; border: 1px solid #fecaca; border-radius: 6px; padding: 8px 10px; }
+.error[hidden] { display: none; }
+.status { color: #166534; font-size: .8rem; background: #dcfce7; border: 1px solid #bbf7d0; border-radius: 6px; padding: 8px 10px; }
+.status[hidden] { display: none; }
+
+.actions { display: flex; gap: 8px; }
+.action-btn {
+  flex: 1; padding: 10px; border: none; border-radius: 8px; font-size: .88rem; font-weight: 700; cursor: pointer;
+}
+.action-btn:disabled { opacity: .5; cursor: default; }
+.action-btn:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.action-btn.accept { background: #15803d; color: #fff; }
+.action-btn.accept:hover:not(:disabled) { background: #166534; }
+.action-btn.redesign { background: #b45309; color: #fff; }
+.action-btn.redesign:hover:not(:disabled) { background: #92400e; }
+.action-btn.reconfigure { background: #334155; color: #fff; }
+.action-btn.reconfigure:hover:not(:disabled) { background: #1e293b; }
+.action-btn[hidden] { display: none; }
+
+.viewport { display: flex; flex-direction: column; gap: 12px; }
+.title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: .95rem; font-weight: 700; flex-wrap: wrap; }
+.title small { color: #64748b; font-weight: 400; }
+#room-fit-summary { color: #475569; font-size: .72rem; font-weight: 600; }
+.badge { font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+.badge.accepted { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+.badge.variation { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.badge[hidden] { display: none; }
+
+.viewport { min-width: 0; }
+.room {
+  --scale: .2;
+  min-height: 430px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 14px;
+  overflow-x: auto; background: #e2e8f0; border: 1px solid #cbd5e1; border-radius: 8px;
+}
+.runs { display: grid; grid-template-columns: repeat(var(--cols, 1), max-content); justify-content: center; align-items: end; gap: var(--gap, 14px); }
+/* One wall run = a real wall drawn to scale (mm x --scale), cabinets standing on the floor */
+.run { position: relative; flex: 0 0 auto; display: flex; align-items: flex-end; justify-content: center;
+  background: #f8fafc; border: 1px solid #cbd5e1; border-bottom: 10px solid #854d0e; }
+.door-wall { align-items: flex-end; }
+.room-door { position: relative; background: linear-gradient(90deg,#a16207,#854d0e); border: 2px solid #713f12; border-bottom: 0; border-radius: 3px 3px 0 0; box-sizing: border-box; }
+.room-door i { position: absolute; right: 12%; top: 52%; width: 8%; min-width: 3px; height: 4%; min-height: 3px; background: #fde68a; border-radius: 2px; }
+.run-label { position: absolute; top: 4px; left: 8px; font-size: .68rem; font-weight: 700; color: #64748b; }
+.placeholder {
+  margin: auto; text-align: center; color: #64748b; font-size: .95rem; max-width: 320px; line-height: 1.5;
+}
+.placeholder .icon { font-size: 2.4rem; margin-bottom: 10px; }
+.cupboard-row { display: flex; align-items: flex-end; justify-content: center; gap: 10px; flex-wrap: nowrap; }
+.cupboard { position: relative; flex: 0 0 var(--cabinet-width, 150px); width: var(--cabinet-width, 150px); overflow: hidden; background: #2b1103; border-radius: 4px; box-shadow: 0 10px 20px rgba(0, 0, 0, .25); }
+.cupboard::after { content: ''; position: absolute; left: 6%; right: 6%; bottom: -8px; height: 10px; background: radial-gradient(ellipse at center, rgba(0,0,0,.45), transparent 70%); pointer-events: none; }
+.top { position: relative; z-index: 2; height: 16px; flex: none; opacity: .92; font-size: .56rem; display: flex; align-items: center; justify-content: center; color: #fef08a; background: #713f12; font-size: .62rem; font-weight: 700; letter-spacing: 1px; }
+.cupboard-images { height: var(--cabinet-height, 380px); border: clamp(1px, calc(var(--scale, .2) * 30px), 5px) solid #854d0e; line-height: 0; }
+.cupboard-images svg { width: 100%; height: 100%; display: block; }
+
+.door-controls {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 10px;
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+}
+.door-controls[hidden] { display: none; }
+.door-controls-label { color: #475569; font-size: .76rem; font-weight: 700; }
+.mini-btn {
+  padding: 5px 9px; border: 1px solid #cbd5e1; border-radius: 6px;
+  background: #fff; color: #334155; font-size: .74rem; font-weight: 700; cursor: pointer;
+  transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease;
+}
+.mini-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 10px rgba(15,23,42,.10); background: #f1f5f9; }
+.mini-btn:active:not(:disabled) { transform: translateY(0); }
+.mini-btn:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.mini-btn:disabled { opacity: .5; cursor: default; }
+.interaction-hint { color: #64748b; font-size: .74rem; margin-left: auto; }
+.door-row.interactive-door { cursor: pointer; outline: none; }
+.door-row.interactive-door:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.door-hit { fill: rgba(0,0,0,0.001); pointer-events: all; cursor: pointer; }
+.closed-row .door-panel {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  transform: scaleX(1) skewY(0deg);
+  /* closing: heavier, settles with a small bounce as it meets the frame */
+  transition: transform .55s cubic-bezier(.3,1.35,.5,1), filter .4s ease;
+}
+.closed-row .door-panel.hinge-right { transform-origin: 100% 50%; }
+.closed-row.is-open .door-panel {
+  /* opening: door swings on left hinge, so its width foreshortens (cos θ)
+     and the free edge rises in perspective (skew). Slight overshoot = momentum. */
+  transform: scaleX(.22) skewY(-7deg);
+  transition: transform .7s cubic-bezier(.2,1.25,.35,1), filter .4s ease;
+  filter: drop-shadow(5px 2px 3px rgba(0,0,0,.55));
+}
+.closed-row.is-open .door-panel.hinge-right { transform: scaleX(.22) skewY(7deg); filter: drop-shadow(-5px 2px 3px rgba(0,0,0,.55)); }
+.sliding-row .sliding-front, .sliding-row .sliding-back {
+  transform-box: fill-box;
+  transition: transform .6s cubic-bezier(.45,.05,.25,1.12), opacity .25s ease, filter .3s ease;
+  transform: translateX(0);
+  filter: drop-shadow(2px 0 2px rgba(0,0,0,.25));
+}
+.sliding-row.is-open .sliding-front {
+  transform: translateX(-50%);
+  opacity: .92;
+}
+.sliding-row.is-open .sliding-back {
+  transform: translateX(50%);
+  opacity: .92;
+}
+.lift-panel {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  transform: translateY(0) scaleY(1);
+  transform-style: flat;
+  /* closing = gravity: slow start, accelerates, tiny bounce on the stop */
+  transition: transform .5s cubic-bezier(.55,.05,.7,1.25), filter .3s ease;
+  will-change: transform;
+}
+.lift-row.is-open .lift-panel {
+  /* Top hinge stays fixed; the panel foreshortens as it lifts out of plane. */
+  /* opening = gas strut: fast then damped, slight overshoot */
+  transform: translateY(-5px) scaleY(.30);
+  transition: transform .75s cubic-bezier(.15,.9,.3,1.18), filter .3s ease;
+  filter: drop-shadow(0 6px 4px rgba(0,0,0,.5));
+}
+.lift-hardware {
+  opacity: .42;
+  transition: opacity .25s ease;
+}
+.lift-row.is-open .lift-hardware {
+  opacity: 1;
+}
+.lift-arm {
+  vector-effect: non-scaling-stroke;
+}
+.door-row.interactive-door:hover .door-panel,
+.door-row.interactive-door:hover .sliding-front,
+.door-row.interactive-door:hover .sliding-back,
+.door-row.interactive-door:hover .lift-panel { filter: brightness(1.05); }
+.locked-note { font-size: .78rem; color: #64748b; }
+
+  .header, .panel, .viewport { animation: pageEnter .48s ease both; }
+  .panel { animation-delay: .06s; }
+  .viewport { animation-delay: .12s; }
+
+  .btn, .action-btn, .generate-btn {
+    transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease, color .16s ease, border-color .16s ease;
+  }
+  .btn:hover:not(:disabled), .action-btn:hover:not(:disabled), .generate-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 7px 16px rgba(15, 23, 42, .12);
+  }
+  .btn:active:not(:disabled), .action-btn:active:not(:disabled), .generate-btn:active:not(:disabled) {
+    transform: translateY(0);
+    box-shadow: 0 3px 8px rgba(15, 23, 42, .10);
+  }
+  .door-btn { transition: transform .16s ease, box-shadow .16s ease, background-color .2s ease, color .2s ease, border-color .2s ease; }
+  .door-btn.active { box-shadow: 0 5px 12px rgba(120, 53, 15, .18); }
+
+  .preview-transition { animation: previewCrossfade .38s ease both; }
+  .cupboard.entering {
+    opacity: 0;
+    transform: translateY(18px) scale(.97);
+    animation: cupboardIn .44s cubic-bezier(.22,.8,.25,1) forwards;
+    animation-delay: var(--stagger, 0ms);
+  }
+  .cupboard.entering .open-row .book {
+    opacity: 0;
+    animation: contentIn .28s ease forwards;
+    animation-delay: calc(var(--stagger, 0ms) + 160ms);
+  }
+  .cupboard.entering .closed-row .door-panel {
+    opacity: 0;
+    animation: doorFadeIn .30s ease forwards;
+    animation-delay: calc(var(--stagger, 0ms) + 120ms);
+  }
+  .cupboard.entering .sliding-row .sliding-back,
+  .cupboard.entering .sliding-row .sliding-front {
+    opacity: 0;
+    animation: doorFadeIn .30s ease forwards;
+    animation-delay: calc(var(--stagger, 0ms) + 110ms);
+  }
+  .cupboard.entering .lift-row .lift-panel {
+    opacity: 0;
+    animation: doorFadeIn .30s ease forwards;
+    animation-delay: calc(var(--stagger, 0ms) + 110ms);
+  }
+  .state-fade { animation: stateFade .25s ease both; }
+
+  @keyframes pageEnter {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes previewCrossfade {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes cupboardIn {
+    from { opacity: 0; transform: translateY(18px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes contentIn {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes doorFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes stateFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+@media (max-width: 850px) {
+  .layout { grid-template-columns: 1fr; }
+}
+  
+.cust-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.history { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.history-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.history-head h2 { font-size: 1.1rem; color: #0f172a; }
+.history-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.history-tools .input { width: 220px; font-weight: 500; }
+.history-table-wrap { overflow-x: auto; }
+.history-table { min-width: 780px; width: 100%; border-collapse: collapse; font-size: .82rem; }
+.history-table th { text-align: left; color: #475569; font-size: .74rem; text-transform: uppercase; letter-spacing: .4px; padding: 8px; border-bottom: 2px solid #e2e8f0; white-space: nowrap; }
+.history-table td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+.history-table small { color: #64748b; display: block; }
+.history-empty { color: #64748b; font-size: .88rem; padding: 14px; text-align: center; background: #f8fafc; border-radius: 8px; }
+.history-empty[hidden] { display: none; }
+.row-actions { display: flex; gap: 6px; }
+
+/* ===== Multi-page shell + history table tools ===== */
+[hidden] { display: none !important; }
+.nav { display: flex; gap: 6px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.04); }
+.nav a { flex: 1 1 0; text-align: center; padding: 10px 14px; border-radius: 8px; font-weight: 700; font-size: .92rem; color: #475569; text-decoration: none; }
+.nav a:hover { background: #f1f5f9; color: #0f172a; }
+.nav a[aria-current="page"] { background: #0f172a; color: #fff; }
+.nav .count { display: inline-block; min-width: 22px; padding: 1px 7px; margin-left: 6px; border-radius: 999px; background: #b45309; color: #fff; font-size: .72rem; }
+.nav a:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.th-sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; }
+.th-sort:hover { color: #0f172a; }
+.th-sort:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.th-sort::after { content: '\2195'; opacity: .35; font-size: .8em; }
+th[aria-sort="ascending"] .th-sort::after { content: '\25B2'; opacity: 1; color: #b45309; }
+th[aria-sort="descending"] .th-sort::after { content: '\25BC'; opacity: 1; color: #b45309; }
+.pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: .82rem; color: #475569; }
+.pager-ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pager select { padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: .8rem; }
+.history-tools select.input { width: auto; flex: 0 0 auto; font-weight: 600; }
+/* ===== Inline field validation ===== */
+.input.invalid { border-color: #dc2626; background: #fef2f2; }
+.input.invalid:focus-visible { outline-color: #dc2626; }
+.field-error { color: #b91c1c; font-size: .76rem; font-weight: 600; line-height: 1.35; }
+.field-error::before { content: '\26A0\FE0F '; }
+/* Narrow cabinets: show just the cupboard number so labels never clip or overlap */
+.room.compact .top { font-size: 0; letter-spacing: 0; }
+.room.compact .top::after { content: attr(data-n); font-size: .58rem; letter-spacing: 0; }
+/* ===== Layout ===== */
+.room { min-height: 0 !important; }
+.placeholder { padding: 70px 0; }
+.history-tools .input { flex: 1 1 200px; width: auto; }
+@media (min-width: 480px) and (max-width: 850px) {
+  .dimension-grid { grid-template-columns: repeat(3, 1fr); }
+  .cust-grid { grid-template-columns: 1fr 1fr; }
+  .cust-grid .group:first-child { grid-column: 1 / -1; }
+}
+.title > span:last-child { flex-wrap: wrap !important; row-gap: 4px; }
+#room-fit-summary { flex-basis: 100%; line-height: 1.4; }
+.app { max-width: 1440px; }
+.header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.clock { text-align: right; font-variant-numeric: tabular-nums; }
+.clock .clock-time { font-size: 1.15rem; font-weight: 800; color: #0f172a; }
+.clock .clock-date { font-size: .78rem; color: #64748b; }
+.layout { grid-template-columns: minmax(300px, 340px) minmax(0, 1fr); }
+#panel { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.room { min-height: 520px; }
+.history-table td:first-child, .history-table td:nth-child(2) { white-space: nowrap; }
+@media (max-width: 850px) {
+  .layout { grid-template-columns: 1fr; }
+  #panel { position: static; max-height: none; }
+  .clock { text-align: left; }
+}
+
+/* ===== Physics-driven doors: position --p (0 closed .. 1 open) comes from a spring/damper/gravity simulation ===== */
+.closed-row .door-panel, .closed-row.is-open .door-panel,
+.closed-row .door-panel.hinge-right, .closed-row.is-open .door-panel.hinge-right {
+  /* doors swing OUTWARDS, toward the viewer: width follows cos(angle), past 90 deg the leaf folds out beside the cupboard */
+  transition: none !important;
+  transform: scaleX(cos(calc(var(--p, 0) * 112deg))) scaleY(calc(1 + .07 * sin(calc(var(--p, 0) * 112deg)))) !important;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,calc(var(--p, 0) * .5))) !important;
+}
+.cupboard:has(.closed-row), .cupboard:has(.closed-row) .cupboard-images, .cupboard:has(.closed-row) .cupboard-images svg { overflow: visible; }   /* only hinged doors leave the carcass */
+.cupboard:has(.closed-row .is-open), .cupboard:hover { z-index: 3; }
+.sliding-row .sliding-front, .sliding-row.is-open .sliding-front { transition: none !important; opacity: 1 !important; transform: translateX(calc(var(--p, 0) * -50%)) !important; }
+.sliding-row .sliding-back, .sliding-row.is-open .sliding-back { transition: none !important; opacity: 1 !important; transform: translateX(calc(var(--p, 0) * 50%)) !important; }
+.lift-row .lift-panel, .lift-row.is-open .lift-panel {
+  transition: none !important;
+  transform: translateY(calc(var(--p, 0) * -5px)) scaleY(calc(1 - .7 * var(--p, 0))) !important;
+  filter: drop-shadow(0 calc(var(--p, 0) * 6px) 4px rgba(0,0,0,calc(var(--p, 0) * .5))) !important;
+}
+.lift-hardware, .lift-row.is-open .lift-hardware { transition: none !important; opacity: calc(.42 + .58 * var(--p, 0)) !important; }
+.history-table tr.grp td { background: #f1f5f9; color: #334155; font-size: .82rem; padding: 7px 10px; }
+
+.comp-row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.comp-row select { flex: 1 1 auto; } .comp-row #comp-qty, .comp-row #cmp-qty { width: 72px; flex: 0 0 72px; }
+.comp-row #cmp-name { flex: 1 1 auto; }
+.comp-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.comp-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 9px; font-size: .82rem; font-weight: 600; }
+.comp-list li button { border: 0; background: none; color: #b91c1c; font-weight: 800; cursor: pointer; font-size: 1rem; line-height: 1; }
+dialog { border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px 20px; width: min(420px, 92vw); box-shadow: 0 20px 50px rgba(15,23,42,.35); }
+dialog::backdrop { background: rgba(15,23,42,.45); }
+dialog h3 { margin: 0 0 10px; font-size: 1rem; }
+dialog .label { display: block; margin: 10px 0 4px; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.mini-btn.primary { background: #854d0e; color: #fff; border-color: #854d0e; }
+.row-actions { flex-wrap: wrap; }
+#srv-banner { margin: 0 0 10px; }
+.mini-btn.danger { color: #b91c1c; border-color: #fecaca; }
+
+/* =====================================================================
+   Studio UI - a dark drafting canvas with a light inspector.
+   Cupboard, door and physics rules above are untouched.
+   ===================================================================== */
+:root {
+  --rail: #12171a; --rail-ink: #9aa8af; --rail-on: #f3f5f6;
+  --canvas: #1c2428; --canvas-2: #232d32; --canvas-grid: #29343a; --chalk: #e9eef0; --chalk-2: #a7b4ba;
+  --bg: #e8ebed; --card: #fff; --line: #dfe4e7; --line-2: #c8d0d4;
+  --ink: #172026; --ink-2: #455760; --ink-3: #788a93;
+  --brass: #d9a441; --brass-d: #9c6a17; --brass-t: #f8efdc; --walnut: #8a5a2b;
+  --go: #2f6b4f; --go-d: #24543e; --bad: #a63a2f; --bad-t: #fbeceb;
+}
+* { font-family: inherit; }
+html, body { height: 100%; }
+body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
+.shell { display: grid; grid-template-columns: 92px minmax(0, 1fr); min-height: 100vh; }
+
+/* left rail */
+.rail { background: var(--rail); display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 14px 10px; position: sticky; top: 0; height: 100vh; }
+.mark { width: 44px; height: 44px; margin: 2px auto 18px; border-radius: 12px; background: var(--brass); color: #20170a; display: grid; place-items: center; font-weight: 800; font-size: 1.05rem; letter-spacing: -.5px; }
+.rail a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px 9px; border-radius: 10px; color: var(--rail-ink); text-decoration: none; font-size: .68rem; letter-spacing: 0; font-weight: 600; }
+.rail a svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rail a:hover { background: #1c2327; color: var(--rail-on); }
+.rail a[aria-current="page"] { background: #232d32; color: var(--rail-on); box-shadow: inset 3px 0 0 var(--brass); }
+.rail a:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+.rail .count { position: absolute; top: 3px; right: 4px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--brass); color: #20170a; font-size: .66rem; font-weight: 800; text-align: center; line-height: 17px; margin: 0; }
+.rail-foot { margin-top: auto; text-align: center; }
+.exp-tag { display: inline-block; font-size: .7rem; font-weight: 700; color: var(--rail-ink); border: 1px solid #2b363c; border-radius: 6px; padding: 2px 8px; }
+
+.work { min-width: 0; display: flex; flex-direction: column; }
+.pagebar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 24px; }
+.pagebar h1 { font-size: 1.02rem; font-weight: 650; letter-spacing: .1px; }
+.pagebar .sub { color: var(--ink-3); font-size: .8rem; }
+.clock { text-align: right; font-variant-numeric: tabular-nums; }
+.clock .clock-time { font-size: .95rem; font-weight: 650; }
+.clock .clock-date { font-size: .74rem; color: var(--ink-3); }
+
+/* design page: canvas + inspector */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 0; height: calc(100vh - 68px); min-height: 560px; margin: 0; align-items: stretch; }
+.viewport.canvas { background: var(--canvas); border: 0; border-radius: 14px 0 0 0; padding: 0; gap: 0; display: flex; flex-direction: column; min-width: 0; overflow: hidden; color: var(--chalk); box-shadow: none; animation: none; }
+.canvas .title { padding: 16px 22px 10px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; border: 0; }
+#preview-title { font-size: 1.15rem; font-weight: 650; color: var(--chalk); }
+.canvas .title > span:last-child { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px 12px !important; }
+.canvas .title small { color: var(--chalk-2); font-size: .8rem; font-weight: 500; }
+#room-fit-summary { flex-basis: 100%; color: var(--chalk-2); font-size: .76rem; line-height: 1.5; font-weight: 500; }
+.badge { font-size: .74rem; font-weight: 650; padding: 2px 10px; border-radius: 999px; }
+.badge.variation { background: #2f3a40; color: var(--brass); border: 1px solid #3a474e; }
+.badge.accepted { background: #1f3a2d; color: #8fd1ae; border: 1px solid #2c5640; }
+.canvas .door-controls { margin: 0 22px 10px; padding: 7px 10px; background: var(--canvas-2); border: 1px solid #2e3a41; border-radius: 10px; gap: 8px; }
+.canvas .door-controls-label { color: var(--chalk-2); font-size: .78rem; font-weight: 650; }
+.canvas .interaction-hint { color: #7f8f97; font-size: .76rem; }
+.canvas .mini-btn { background: #2b373d; border-color: #3a474e; color: var(--chalk); }
+.canvas .mini-btn:hover:not(:disabled) { background: #34434a; }
+.room { flex: 1 1 auto; margin: 0; border: 0; border-radius: 0; padding: 22px; min-height: 0 !important; overflow: auto;
+  background-color: var(--canvas); background-image: linear-gradient(var(--canvas-grid) 1px, transparent 1px), linear-gradient(90deg, var(--canvas-grid) 1px, transparent 1px); background-size: 28px 28px; }
+.run { background: #f6f7f7; border: 1px solid #cfd6d9; border-bottom: 10px solid var(--walnut); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.run-label { font-size: .64rem; line-height: 1; font-weight: 650; color: var(--chalk-2); top: -14px; left: 2px; z-index: 3; pointer-events: none; }
+.placeholder { margin: auto; max-width: 320px; padding: 60px 0; text-align: center; color: var(--chalk-2); font-size: .92rem; line-height: 1.6; }
+.placeholder .icon { display: none; }
+.placeholder strong { display: block; color: var(--chalk); font-size: 1.05rem; font-weight: 650; margin-bottom: 4px; }
+
+/* inspector */
+.inspector { padding: 0; gap: 0; background: var(--card); border: 0; border-left: 1px solid var(--line); border-radius: 0; position: static; max-height: none; overflow: hidden; display: flex; flex-direction: column; box-shadow: none; animation: none; }
+.tabs { display: flex; padding: 14px 16px 0; gap: 2px; border-bottom: 1px solid var(--line); }
+.tab { appearance: none; background: none; border: 0; padding: 9px 12px 11px; font: inherit; font-size: .86rem; font-weight: 600; color: var(--ink-3); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brass-d); }
+.tab:focus-visible { outline: 2px solid var(--brass-d); outline-offset: -2px; border-radius: 4px; }
+.tab .dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--bad); vertical-align: middle; }
+.tabpanes { flex: 1 1 auto; overflow-y: auto; padding: 18px 20px; }
+.pane { display: none; flex-direction: column; gap: 14px; }
+.pane.on { display: flex; }
+.pane-title { font-size: .95rem; font-weight: 650; }
+.pane-note { color: var(--ink-3); font-size: .78rem; margin-top: -8px; }
+.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dimension-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cust-grid { display: flex; flex-direction: column; gap: 12px; }
+.room-dimensions { padding: 0; border: 0; background: none; }
+.group { gap: 5px; }
+.label { color: var(--ink-2); font-size: .8rem; font-weight: 600; }
+.hint { color: var(--ink-3); font-size: .76rem; }
+.input { height: 38px; padding: 0 10px; font-size: .92rem; font-weight: 500; color: var(--ink); background: #fff; border: 1px solid var(--line-2); border-radius: 8px; }
+.input:hover:not(:disabled) { border-color: var(--ink-3); }
+.input:focus-visible { outline: 2px solid var(--brass-d); outline-offset: 0; border-color: var(--brass-d); }
+.input:disabled { background: #f2f4f5; color: var(--ink-3); }
+.input[readonly] { background: #f2f4f5; color: var(--ink-2); }
+.input.invalid { border-color: var(--bad); background: var(--bad-t); }
+.field-error { color: var(--bad); font-size: .76rem; font-weight: 600; }
+.field-error::before { content: ''; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.btn { height: 42px; padding: 0 6px; font-size: .86rem; font-weight: 600; color: var(--ink-2); background: #fff; border: 1px solid var(--line-2); border-radius: 10px; }
+.btn:hover:not(:disabled) { background: #f4f6f7; color: var(--ink); transform: none; box-shadow: none; }
+.btn.active { background: #1c2428; border-color: #1c2428; color: var(--brass); box-shadow: none; }
+.btn:disabled { opacity: .55; }
+.btn:focus-visible, .mini-btn:focus-visible, .action-btn:focus-visible, .generate-btn:focus-visible { outline: 2px solid var(--brass-d); outline-offset: 2px; }
+.panel-foot { flex: 0 0 auto; padding: 14px 20px 18px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; background: var(--card); }
+.generate-btn { width: 100%; height: 44px; padding: 0; border: 0; border-radius: 10px; background: var(--brass); color: #20170a; font-size: .95rem; font-weight: 700; letter-spacing: 0; }
+.generate-btn:hover:not(:disabled) { background: #e5b052; transform: none; box-shadow: none; }
+.generate-btn:disabled { opacity: .45; }
+.actions { display: flex; gap: 8px; }
+.action-btn { height: 40px; padding: 0 10px; border-radius: 10px; font-size: .88rem; font-weight: 650; }
+.action-btn:hover:not(:disabled) { transform: none; box-shadow: none; }
+.action-btn.accept { background: var(--go); color: #fff; }
+.action-btn.accept:hover:not(:disabled) { background: var(--go-d); }
+.action-btn.redesign { background: #fff; color: var(--ink); border: 1px solid var(--line-2); }
+.action-btn.redesign:hover:not(:disabled) { background: #f4f6f7; }
+.action-btn.reconfigure { background: #1c2428; color: #fff; }
+.action-btn.reconfigure:hover:not(:disabled) { background: #2b373d; }
+.error { background: var(--bad-t); border: 1px solid #efc7c3; color: var(--bad); border-radius: 8px; font-size: .8rem; padding: 8px 10px; }
+.status { background: #eaf3ee; border: 1px solid #cfe3d8; color: var(--go-d); border-radius: 8px; font-size: .8rem; padding: 8px 10px; }
+.status a { color: inherit; font-weight: 650; }
+.mini-btn { height: 30px; padding: 0 11px; border: 1px solid var(--line-2); border-radius: 8px; background: #fff; color: var(--ink); font-size: .8rem; font-weight: 600; box-shadow: none; transform: none; }
+.mini-btn:hover:not(:disabled) { background: #f4f6f7; transform: none; box-shadow: none; }
+.mini-btn.primary { background: #1c2428; border-color: #1c2428; color: #fff; }
+.mini-btn.primary:hover:not(:disabled) { background: #2b373d; }
+.comp-row { display: grid; grid-template-columns: 1fr 64px auto; gap: 6px; align-items: center; margin: 0; }
+.comp-row .input { min-width: 0; }
+.comp-row #comp-qty, .comp-row #cmp-qty { width: 100%; flex: none; }
+.comp-list { margin: 0; gap: 6px; }
+.comp-list:empty { display: none; }
+.comp-list li { background: #f4f6f7; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: .84rem; font-weight: 550; }
+.comp-list li button { color: var(--bad); }
+
+/* customers page: cards */
+.history { background: transparent; border: 0; box-shadow: none; animation: none; padding: 4px 24px 40px; gap: 16px; border-radius: 0; }
+.history-head { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.history-head h2 { font-size: 1.3rem; font-weight: 650; }
+.history-tools { width: auto; flex: 1 1 520px; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.history-tools input.input { order: -1; flex: 1 1 260px; max-width: 380px; height: 38px; }
+.history-tools select.input { width: auto; flex: 0 0 auto; height: 38px; font-weight: 600; }
+.history-tools .mini-btn { height: 38px; }
+.history-empty { background: #fff; color: var(--ink-3); border: 1px dashed var(--line-2); border-radius: 12px; padding: 36px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; align-items: start; }
+.ccard { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+.ccard-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 16px 18px 12px; }
+.avatar { width: 44px; height: 44px; border-radius: 12px; background: #1c2428; color: var(--brass); display: grid; place-items: center; font-weight: 700; font-size: .95rem; }
+.who h3 { font-size: 1.02rem; font-weight: 650; line-height: 1.2; }
+.who p { color: var(--ink-3); font-size: .8rem; margin-top: 2px; overflow-wrap: anywhere; }
+.cid { font-size: .76rem; font-weight: 700; color: var(--brass-d); background: var(--brass-t); border-radius: 6px; padding: 3px 8px; align-self: start; }
+.designs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.design { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 4px 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.design:last-child { border-bottom: 0; }
+.glyph { grid-row: span 3; width: 52px; height: 42px; align-self: start; }
+.glyph rect { fill: #1c2428; }
+.glyph line { stroke: var(--brass); stroke-width: 1; }
+.d-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.d-main strong { font-size: .92rem; font-weight: 650; }
+.d-main span { color: var(--ink-2); font-size: .8rem; }
+.d-meta { color: var(--ink-3); font-size: .78rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font-size: .74rem; font-weight: 600; color: var(--ink-2); background: #eef1f2; border-radius: 999px; padding: 2px 9px; }
+.d-actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: 2px 4px; margin: 2px 0 0 -6px; }
+.d-actions .mini-btn { height: 26px; padding: 0 7px; border: 0; background: none; color: var(--brass-d); font-weight: 650; }
+.d-actions .mini-btn:hover:not(:disabled) { background: var(--brass-t); }
+.d-actions .mini-btn.danger { color: var(--bad); }
+.d-actions .mini-btn.danger:hover { background: var(--bad-t); }
+.ccard-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 18px; background: #f6f8f8; border-top: 1px solid var(--line); }
+.ccard-foot .mini-btn.danger { color: var(--bad); border-color: #efc7c3; background: #fff; }
+.pager { color: var(--ink-3); font-size: .82rem; }
+.pager select { height: 30px; border: 1px solid var(--line-2); border-radius: 8px; padding: 0 6px; background: #fff; color: var(--ink); }
+#srv-banner { background: var(--bad-t); border: 1px solid #efc7c3; border-radius: 8px; padding: 8px 12px; margin: 0; }
+
+dialog { border: 1px solid var(--line-2); border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(18,23,26,.35); color: var(--ink); }
+dialog::backdrop { background: rgba(18,23,26,.5); }
+dialog h3 { font-size: 1.05rem; font-weight: 650; margin: 0 0 6px; }
+dialog .label { margin: 12px 0 4px; }
+.dlg-actions { margin-top: 18px; }
+
+@media (max-width: 960px) {
+  .shell { grid-template-columns: 1fr; padding-bottom: 72px; }
+  .rail { position: fixed; z-index: 20; inset: auto 0 0 0; top: auto; height: auto; flex-direction: row; justify-content: center; padding: 6px 10px; gap: 6px; border-top: 1px solid #2b363c; }
+  .rail .mark, .rail-foot { display: none; }
+  .rail a { flex: 1 1 0; max-width: 160px; padding: 7px 4px; }
+  .rail a[aria-current="page"] { box-shadow: inset 0 3px 0 var(--brass); }
+  .layout { grid-template-columns: 1fr; height: auto; }
+  .viewport.canvas { border-radius: 0; min-height: 420px; }
+  .room { min-height: 360px !important; }
+  .inspector { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+  .tabpanes { overflow: visible; }
+  .pagebar { padding: 12px 16px; }
+  .history { padding: 4px 16px 24px; }
+  .cards { grid-template-columns: 1fr; }
+}
+
+/* Short windows (laptops, DevTools open): keep the whole canvas on screen instead of letting the page scroll */
+@media (min-width: 961px) and (max-height: 820px) {
+  .pagebar { padding: 5px 24px; }
+  .pagebar .clock-date { display: none; }
+  .layout { height: calc(100vh - 40px); min-height: 330px; }
+  .canvas .title { padding: 8px 22px 6px; gap: 2px; }
+  #preview-title { font-size: 1rem; }
+  #preview-hint, #room-fit-summary { display: none; }
+  .canvas .door-controls { margin: 0 22px 6px; padding: 3px 8px; }
+  .room { padding: 12px 22px !important; }
+}
+.canvas .runs { padding-top: 16px; }
+
+/* Light professional theme */
+:root {
+  --rail: #ffffff; --rail-ink: #64748b; --rail-on: #1e3a8a;
+  --canvas: #f7f9fc; --canvas-2: #ffffff; --canvas-grid: #e6ebf2; --chalk: #172033; --chalk-2: #64748b;
+  --bg: #f5f7fb; --card: #ffffff; --line: #e2e8f0; --line-2: #cbd5e1;
+  --ink: #172033; --ink-2: #475569; --ink-3: #64748b;
+  --brass: #2563eb; --brass-d: #1d4ed8; --brass-t: #eff6ff; --walnut: #9a6b3f;
+  --go: #15803d; --go-d: #166534; --bad: #b42318; --bad-t: #fef2f2;
+}
+body { background: var(--bg); }
+.rail { border-right: 1px solid var(--line); }
+.mark { background: #2563eb; color: #ffffff; }
+.rail a:hover { background: #eff6ff; color: #1d4ed8; }
+.rail a[aria-current="page"] { background: #eff6ff; color: #1d4ed8; box-shadow: inset 3px 0 0 #2563eb; }
+.rail .count { background: #2563eb; color: #ffffff; }
+.exp-tag { color: #64748b; border-color: #cbd5e1; }
+.viewport.canvas { background: var(--canvas); color: var(--chalk); }
+.room { background-color: var(--canvas); background-image: none; }
+.badge.variation { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.badge.accepted { background: #ecfdf3; color: #166534; border-color: #bbf7d0; }
+.canvas .door-controls { background: #ffffff; border-color: #e2e8f0; }
+.canvas .door-controls-label, .canvas .interaction-hint { color: #64748b; }
+.canvas .mini-btn { background: #ffffff; border-color: #cbd5e1; color: #334155; }
+.canvas .mini-btn:hover:not(:disabled) { background: #eff6ff; color: #1d4ed8; }
+.placeholder { color: #64748b; }
+.placeholder strong { color: #172033; }
+.run { box-shadow: 0 10px 30px rgba(30, 58, 138, .12); }
+.btn.active { background: #2563eb; border-color: #1d4ed8; color: #ffffff; }
+.generate-btn { background: #2563eb; color: #ffffff; }
+.generate-btn:hover:not(:disabled) { background: #1d4ed8; }
+.action-btn.reconfigure { background: #64748b; color: #ffffff; }
+.action-btn.reconfigure:hover:not(:disabled) { background: #475569; }
+.mini-btn.primary { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+.mini-btn.primary:hover:not(:disabled) { background: #1d4ed8; }
+.avatar { background: #eff6ff; color: #1d4ed8; }
+.glyph rect { fill: #eff6ff; }
+.glyph line { stroke: #2563eb; }
+.ccard-foot { background: #f8fafc; }
+.pagebar-title { display: flex; flex-direction: column; gap: 2px; }
+.pagebar-title .sub { color: #64748b; font-size: .76rem; }
+.pagebar h1 { color: #0f766e; }
+.mark { background: #0f766e; }
+.rail a:hover { background: #ecfdf5; color: #0f766e; }
+.rail a[aria-current="page"] { background: #ecfdf5; color: #0f766e; box-shadow: inset 3px 0 0 #0f766e; }
+.rail .count { background: #0f766e; }
+.tab[aria-selected="true"] { border-bottom-color: #0f766e; color: #0f766e; }
+.input:focus-visible { outline-color: #0f766e; border-color: #0f766e; }
+.btn.active { background: #0f766e; border-color: #0f766e; }
+.generate-btn { background: #0f766e; }
+.generate-btn:hover:not(:disabled) { background: #115e59; }
+.mini-btn.primary { background: #0f766e; border-color: #0f766e; }
+.mini-btn.primary:hover:not(:disabled) { background: #115e59; }
+.avatar { background: #ecfdf5; color: #0f766e; }
+.glyph rect { fill: #ecfdf5; }
+.glyph line { stroke: #0f766e; }
+.cid { color: #0f766e; background: #ecfdf5; }
+.d-actions .mini-btn { color: #0f766e; }
+.d-actions .mini-btn:hover:not(:disabled) { background: #ecfdf5; }
+@media (max-width: 960px) {
+  .rail { border-top-color: #e2e8f0; }
+  .rail a[aria-current="page"] { box-shadow: inset 0 3px 0 #0f766e; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="Pages">
+    <div class="mark" aria-hidden="true">O3</div>
+    <a href="#/create" id="nav-create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V5a1 1 0 0 1 1-1h6v16"/><path d="M11 20V4h8a1 1 0 0 1 1 1v15"/><path d="M3 20h18"/><path d="M7.5 9h.01M7.5 14h.01M15.5 9h.01M15.5 14h.01"/></svg><span>Workbench</span></a>
+    <a href="#/history" id="nav-history"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M17.5 14.3c1.7.6 2.7 2.3 3 4.7"/></svg><span>Records</span><b class="count" id="nav-count">0</b></a>
+    <a href="/exp2/EXP-2.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V5a1 1 0 0 1 1-1h6v16"/><path d="M11 20V4h8a1 1 0 0 1 1 1v15"/><path d="M3 20h18"/></svg><span>Exp 2</span></a>
+    <a href="/exp4/EXP-4.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h9"/><path d="M17 14v6m-3-3h6"/></svg><span>Exp 4</span></a>
+    <div class="rail-foot"><span class="exp-tag">Operations</span></div>
+  </nav>
+
+  <div class="work">
+    <header class="pagebar">
+      <div class="pagebar-title"><h1>Cupboard Operations</h1><span class="sub">Manage customers and design revisions</span></div>
+      <div class="clock" aria-live="off"><div class="clock-time" id="clock-time"></div><div class="clock-date" id="clock-date"></div></div>
+    </header>
+
+    <div class="layout" id="page-create">
+      <main class="viewport canvas">
+        <div class="title">
+          <span id="preview-title">Preview</span>
+          <span style="display:flex; gap:8px; align-items:baseline;">
+            <span class="badge variation" id="variation-badge" hidden></span>
+            <span class="badge accepted" id="accepted-badge" hidden>Design Accepted</span>
+            <small id="preview-hint">Nothing generated yet</small>
+            <small id="room-fit-summary"></small>
+          </span>
+        </div>
+        <div class="door-controls" id="door-controls" hidden>
+          <span class="door-controls-label">Doors</span>
+          <button type="button" class="mini-btn" id="open-all-btn">Open all</button>
+          <button type="button" class="mini-btn" id="close-all-btn">Close all</button>
+          <span class="interaction-hint" id="interaction-hint">Click any shelf door to open or close it.</span>
+        </div>
+        <div class="room" id="room">
+          <p class="placeholder" id="placeholder"><strong>No design yet</strong>Fill in the panel on the right, then choose Generate design.</p>
+        </div>
+      </main>
+
+      <aside class="panel inspector" id="panel" aria-label="Design settings">
+        <div class="tabs" role="tablist">
+      <button type="button" class="tab" role="tab" id="tab-layout" data-tab="layout" aria-selected="true">Layout</button>
+      <button type="button" class="tab" role="tab" id="tab-room" data-tab="room" aria-selected="false">Room</button>
+      <button type="button" class="tab" role="tab" id="tab-customer" data-tab="customer" aria-selected="false">Customer</button>
+      <button type="button" class="tab" role="tab" id="tab-extras" data-tab="extras" aria-selected="false">Extras</button>
+        </div>
+        <div class="tabpanes">
+          <section class="pane on" id="pane-layout" role="tabpanel" aria-labelledby="tab-layout">
+            <h2 class="pane-title">Cupboards</h2>
+            <div class="row-2">
+              <div class="group">
+                <label class="label" for="cupboards-input">How many</label>
+                <input type="number" id="cupboards-input" class="input" value="2" inputmode="numeric" step="1" aria-describedby="counts-hint">
+              </div>
+              <div class="group">
+                <label class="label" for="shelves-input">Shelves each</label>
+                <input type="number" id="shelves-input" class="input" value="4" inputmode="numeric" step="1" aria-describedby="counts-hint">
+              </div>
+            </div>
+            <p class="hint" id="counts-hint">Whole numbers. The room decides how many fit.</p>
+            <h2 class="pane-title" id="door-style-label" style="margin-top:6px">Door style</h2>
+            <div class="grid-2" id="door-style-group" role="group" aria-labelledby="door-style-label">
+              <button type="button" class="btn door-btn active" data-door="open" aria-pressed="true">Open</button>
+              <button type="button" class="btn door-btn" data-door="closed" aria-pressed="false">Closed</button>
+              <button type="button" class="btn door-btn" data-door="sliding" aria-pressed="false">Sliding</button>
+              <button type="button" class="btn door-btn" data-door="toplift" aria-pressed="false">Top lift</button>
+            </div>
+          </section>
+
+          <section class="pane room-dimensions" id="pane-room" role="tabpanel" aria-labelledby="tab-room">
+            <h2 class="pane-title" id="room-dimensions-label">Room size</h2>
+            <div class="dimension-grid">
+              <div class="group">
+                <label class="label" for="room-width-input">Width (mm)</label>
+                <input type="number" id="room-width-input" class="input" value="3600" inputmode="decimal" step="1" aria-describedby="room-hint">
+              </div>
+              <div class="group">
+                <label class="label" for="room-height-input">Height (mm)</label>
+                <input type="number" id="room-height-input" class="input" value="2700" inputmode="decimal" step="1" aria-describedby="room-hint">
+              </div>
+              <div class="group">
+                <label class="label" for="room-depth-input">Depth (mm)</label>
+                <input type="number" id="room-depth-input" class="input" value="500" inputmode="decimal" step="1" aria-describedby="room-hint">
+              </div>
+            </div>
+            <p class="hint" id="room-hint">Cupboards line three walls; the fourth wall has the entrance door. Each shelf needs at least 200 mm.</p>
+          </section>
+
+          <section class="pane" id="pane-customer" role="tabpanel" aria-labelledby="tab-customer">
+            <h2 class="pane-title" id="customer-label">Customer</h2>
+            <div class="cust-grid">
+              <div class="group"><label class="label" for="cust-id">Customer ID</label>
+                <input type="text" id="cust-id" class="input" readonly tabindex="-1" aria-describedby="cust-id-hint">
+                <p class="hint" id="cust-id-hint">Assigned automatically. A returning phone number keeps its ID.</p></div>
+              <div class="group"><label class="label" for="cust-name">Name</label>
+                <input type="text" id="cust-name" class="input" autocomplete="off"></div>
+              <div class="group"><label class="label" for="cust-phone">Phone</label>
+                <input type="tel" id="cust-phone" class="input" autocomplete="off"></div>
+              <div class="group"><label class="label" for="cust-email">Email <span style="font-weight:500;color:var(--ink-3)">(optional)</span></label>
+                <input type="email" id="cust-email" class="input" autocomplete="off"></div>
+              <div class="group"><label class="label" for="cust-address">Address or notes <span style="font-weight:500;color:var(--ink-3)">(optional)</span></label>
+                <input type="text" id="cust-address" class="input" autocomplete="off"></div>
+            </div>
+          </section>
+          <section class="pane" id="pane-extras" role="tabpanel" aria-labelledby="tab-extras">
+            <h2 class="pane-title">Extra components</h2>
+            <p class="pane-note">Anything this customer needs beyond the cupboards.</p>
+            <div class="comp-row">
+              <select id="comp-select" class="input" aria-label="Component">
+                <option>Glass doors</option><option>Reading lamp (LED)</option><option>Rolling ladder</option>
+                <option>Lock set</option><option>Drawer unit</option><option>Display shelf</option>
+                <option>Book-end set</option><option>Label holders</option><option value="__custom">Custom…</option>
+              </select>
+              <input type="number" id="comp-qty" class="input" value="1" min="1" max="999" step="1" aria-label="Quantity">
+              <button type="button" class="mini-btn" id="comp-add">Add</button>
+            </div>
+            <input type="text" id="comp-custom" class="input" placeholder="Component name" maxlength="60" hidden>
+            <p class="field-error" id="comp-err" role="alert" hidden></p>
+            <ul class="comp-list" id="comp-list"></ul>
+          </section>
+        </div>
+
+        <div class="panel-foot">
+          <p class="error" id="error-msg" role="alert" hidden></p>
+          <button type="button" id="generate-btn" class="generate-btn">Generate design</button>
+          <div class="actions">
+            <button type="button" id="accept-btn" class="action-btn accept" disabled>Accept</button>
+            <button type="button" id="redesign-btn" class="action-btn redesign" disabled>Redesign</button>
+          </div>
+          <button type="button" id="reconfigure-btn" class="action-btn reconfigure" hidden>Start a new design</button>
+          <p class="status" id="status-msg" hidden></p>
+        </div>
+      </aside>
+    </div>
+
+  <dialog id="upd-dialog"><form method="dialog" id="upd-form" novalidate>
+    <h3 id="upd-title">Update customer</h3>
+    <label class="label" for="upd-phone">Phone number</label><input class="input" id="upd-phone" type="tel" autocomplete="off">
+    <label class="label" for="upd-email">Email ID</label><input class="input" id="upd-email" type="email" autocomplete="off">
+    <label class="label" for="upd-cup">Number of racks (cupboards)</label><input class="input" id="upd-cup" type="number" min="1" step="1">
+    <label class="label" for="upd-shl">Number of shelves (per rack)</label><input class="input" id="upd-shl" type="number" min="1" step="1">
+    <p class="field-error" id="upd-err" role="alert" hidden></p>
+    <div class="dlg-actions"><button type="button" class="mini-btn" id="upd-cancel">Cancel</button><button type="submit" class="mini-btn primary" id="upd-save">Save update</button></div>
+  </form></dialog>
+  <dialog id="cmp-dialog"><form method="dialog" id="cmp-form" novalidate>
+    <h3 id="cmp-title">Components</h3>
+    <ul class="comp-list" id="cmp-list"></ul>
+    <div class="comp-row">
+      <input class="input" id="cmp-name" type="text" placeholder="New component name" maxlength="60" aria-label="Component name">
+      <input class="input" id="cmp-qty" type="number" value="1" min="1" max="999" step="1" aria-label="Quantity">
+      <button type="button" class="mini-btn primary" id="cmp-add">Add</button>
+    </div>
+    <p class="field-error" id="cmp-err" role="alert" hidden></p>
+    <div class="dlg-actions"><button type="button" class="mini-btn" id="cmp-close">Close</button></div>
+  </form></dialog>
+
+    <section class="panel history" id="history-section" aria-labelledby="history-title">
+      <p class="field-error" id="srv-banner" role="alert" hidden></p>
+      <div class="history-head">
+        <h2 id="history-title">Customers</h2>
+        <div class="history-tools">
+          <select id="history-sort" class="input" aria-label="Sort designs">
+            <option value="date:desc">Newest first</option><option value="date:asc">Oldest first</option>
+            <option value="name:asc">Customer A–Z</option><option value="name:desc">Customer Z–A</option>
+            <option value="id:asc">ID low–high</option><option value="id:desc">ID high–low</option>
+            <option value="design:desc">Largest design</option><option value="design:asc">Smallest design</option>
+            <option value="width:desc">Widest room</option><option value="width:asc">Narrowest room</option>
+          </select>
+          <input type="search" id="history-search" class="input" placeholder="Search name, ID or phone" aria-label="Search customers">
+          <button type="button" class="mini-btn" id="history-group" aria-pressed="false" hidden>Group</button>
+          <button type="button" class="mini-btn" id="history-export">Export CSV</button>
+        </div>
+      </div>
+      <p class="history-empty" id="history-empty">No accepted designs yet. Accept a design and it appears here.</p>
+      <div id="history-table" hidden>
+        <div id="history-head" hidden></div>
+        <div class="cards" id="history-body"></div>
+      </div>
+      <div class="pager" id="pager">
+        <span id="pager-info"></span>
+        <span class="pager-ctl">
+          <label>Rows <select id="page-size"><option>10</option><option>25</option><option>50</option><option>100</option></select></label>
+          <button type="button" class="mini-btn" id="pg-first" aria-label="First page">«</button>
+          <button type="button" class="mini-btn" id="pg-prev">‹ Prev</button>
+          <span id="pg-num"></span>
+          <button type="button" class="mini-btn" id="pg-next">Next ›</button>
+          <button type="button" class="mini-btn" id="pg-last" aria-label="Last page">»</button>
+        </span>
+      </div>
+    </section>
+  </div>
+</div>
+
+  <script>
+(function () {
+  'use strict';
+
+  // =========================================================
+  // DOM references
+  // =========================================================
+  const cupboardsInput = document.getElementById('cupboards-input');
+  const shelvesInput = document.getElementById('shelves-input');
+  const roomWidthInput = document.getElementById('room-width-input');
+  const roomHeightInput = document.getElementById('room-height-input');
+  const roomDepthInput = document.getElementById('room-depth-input');
+  const doorButtons = Array.from(document.querySelectorAll('.door-btn'));
+  const room = document.getElementById('room');
+  const placeholder = document.getElementById('placeholder');
+  const errorMsg = document.getElementById('error-msg');
+  const statusMsg = document.getElementById('status-msg');
+  const generateBtn = document.getElementById('generate-btn');
+  const acceptBtn = document.getElementById('accept-btn');
+  const redesignBtn = document.getElementById('redesign-btn');
+  const reconfigureBtn = document.getElementById('reconfigure-btn');
+  const previewTitle = document.getElementById('preview-title');
+  const previewHint = document.getElementById('preview-hint');
+  const variationBadge = document.getElementById('variation-badge');
+  const acceptedBadge = document.getElementById('accepted-badge');
+  const doorControls = document.getElementById('door-controls');
+  const openAllBtn = document.getElementById('open-all-btn');
+  const closeAllBtn = document.getElementById('close-all-btn');
+  const interactionHint = document.getElementById('interaction-hint');
+  const roomFitSummary = document.getElementById('room-fit-summary');
+
+  // =========================================================
+  // App state
+  // =========================================================
+  // selectedDoorStyle: the specification currently selected in the controls.
+  // It can be edited in configuration mode and never triggers rendering by itself.
+  let selectedDoorStyle = 'open';
+
+  // currentDesign: the spec + seed that is ACTUALLY on screen right now.
+  // Only set by Generate / Redesign. Redesign never touches cupboards/shelves/doorStyle.
+  let currentDesign = null; // { cupboards, shelves, doorStyle, room, seed, variation }
+
+  let hasGenerated = false;
+  let accepted = false;
+
+  // =========================================================
+  // Door style selection (no rendering side-effect)
+  // =========================================================
+  doorButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.disabled || accepted) return; // disabled state controls whether configuration can be edited
+      doorButtons.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+      btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
+      selectedDoorStyle = btn.dataset.door;
+    });
+  });
+
+  // Inputs intentionally have NO 'input' listener that renders anything.
+  // Typing only changes the raw field value; nothing is drawn until Generate.
+
+  // =========================================================
+  // Validation: positive integers only; there is no application-defined maximum.
+  // =========================================================
+  // =========================================================
+  // Field-level validation: every invalid input gets its own red message right under it
+  // =========================================================
+  const PHONE_CHARS = /^[0-9+()\-\s.]+$/;
+  const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  function intRule(label, unitHint) {
+    return el => {
+      const raw = el.value.trim();
+      if (el.validity && el.validity.badInput) return `${label}: numbers only — letters and symbols aren't allowed.`;
+      if (raw === '') return `${label} is required. Enter a whole number, e.g. 3.`;
+      const n = Number(raw);
+      if (!Number.isFinite(n)) return `${label}: "${raw}" isn't a valid number.`;
+      if (n < 0) return `${label} can't be negative. Enter 1 or more.`;
+      if (!Number.isInteger(n)) return `${label} must be a whole number — ${raw} has a decimal part. Try ${Math.max(1, Math.round(n))}.`;
+      if (n < 1) return `${label} must be at least 1.`;
+      return '';
+    };
+  }
+  const ROOM_RANGE = { width: [1000, 20000], height: [1800, 6000], depth: [300, 1000] };
+  function dimRule(label, dim) {
+    return el => {
+      const raw = el.value.trim();
+      if (el.validity && el.validity.badInput) return `${label}: numbers only — letters and symbols aren't allowed.`;
+      if (raw === '') return `${label} is required, in millimetres (e.g. 3600).`;
+      const n = Number(raw);
+      if (!Number.isFinite(n)) return `${label}: "${raw}" isn't a valid number.`;
+      if (n < 0) return `${label} can't be negative.`;
+      if (n === 0) return `${label} must be greater than 0 mm.`;
+      { const [lo, hi] = ROOM_RANGE[dim]; if (n < lo || n > hi) return `${label} must be between ${lo} and ${hi} mm.`; }
+      return '';
+    };
+  }
+  // Physical limits for a room: shelves need >= 200 mm pitch; cabinets line 3 walls; the 4th wall holds the entrance door.
+  function roomLimits() {
+    const w = Number(document.getElementById('room-width-input').value);
+    const h = Number(document.getElementById('room-height-input').value);
+    if (!(w > 0) || !(h > 0)) return null;
+    const cabH = h * 0.88, area = Math.max(cabH * 0.5, cabH - 120);
+    const perRun = Math.max(1, Math.floor((w * 0.92 + 25) / 425));
+    return { maxShelves: Math.max(1, Math.floor(area / 200)), maxCupboards: perRun * 3, w, h };
+  }
+  const withLimit = (rule, key, text) => el => {
+    const m = rule(el); if (m) return m;
+    const L = roomLimits(); if (!L) return '';
+    return Number(el.value) > L[key] ? text(L) : '';
+  };
+  const FIELD_RULES = {
+    'cupboards-input': withLimit(intRule('Number of cupboards'), 'maxCupboards', L => `Too many cupboards for a ${L.w} mm wide room — at most ${L.maxCupboards} fit (3 walls; the 4th wall has the entrance door). Enter ${L.maxCupboards} or fewer, or increase the room width.`),
+    'shelves-input': withLimit(intRule('Shelves per cupboard'), 'maxShelves', L => `Too many shelves for a ${L.h} mm high room — each shelf needs at least 200 mm, so at most ${L.maxShelves} fit. Enter ${L.maxShelves} or fewer, or increase the room height.`),
+    'room-width-input': dimRule('Room width', 'width'),
+    'room-height-input': dimRule('Room height', 'height'),
+    'room-depth-input': dimRule('Room depth', 'depth'),
+    'cust-name': el => {
+      const v = el.value.trim();
+      if (!v) return 'Customer name is required.';
+      if (v.length < 2) return 'Name is too short — enter at least 2 characters.';
+      if (v.length > 80) return `Name is too long (${v.length}) — maximum 80 characters.`;
+      if (!/\p{L}/u.test(v)) return 'Name must contain letters.';
+      return '';
+    },
+    'cust-phone': el => {
+      const v = el.value.trim();
+      if (!v) return 'Phone number is required.';
+      if (!PHONE_CHARS.test(v)) return 'Phone may contain only digits, spaces, + ( ) - . — remove letters or other symbols.';
+      const d = v.replace(/\D/g, '').length;
+      if (d < 7) return `Phone number is too short — ${d} digit${d === 1 ? '' : 's'}; enter at least 7.`;
+      if (d > 15) return `Phone number is too long — ${d} digits; maximum is 15.`;
+      return '';
+    },
+    'cust-email': el => {
+      const v = el.value.trim();
+      if (!v) return '';
+      if (v.length > 120) return 'Email is too long — maximum 120 characters.';
+      if (!EMAIL_RE.test(v)) return 'Enter a valid email like name@example.com (or leave it blank).';
+      return '';
+    },
+    'cust-address': el => el.value.trim().length > 200 ? `Address is too long (${el.value.trim().length}) — maximum 200 characters.` : ''
+  };
+  const CONFIG_FIELDS = ['cupboards-input', 'shelves-input', 'room-width-input', 'room-height-input', 'room-depth-input'];
+  const CUSTOMER_FIELDS = ['cust-name', 'cust-phone', 'cust-email', 'cust-address'];
+
+  function fieldErrorEl(el) {
+    let p = document.getElementById('err-' + el.id);
+    if (!p) {
+      p = document.createElement('p');
+      p.className = 'field-error'; p.id = 'err-' + el.id; p.setAttribute('role', 'alert'); p.hidden = true;
+      el.insertAdjacentElement('afterend', p);
+      el.setAttribute('aria-describedby', ((el.getAttribute('aria-describedby') || '') + ' ' + p.id).trim());
+    }
+    return p;
+  }
+  // Returns true when the field is valid; otherwise shows its message and returns false.
+  function validateField(el) {
+    const msg = FIELD_RULES[el.id](el);
+    const p = fieldErrorEl(el);
+    el.classList.toggle('invalid', !!msg);
+    if (msg) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+    p.textContent = msg; p.hidden = !msg;
+    return !msg;
+  }
+  function validateFields(ids) {
+    return ids.map(id => document.getElementById(id)).filter(el => !validateField(el));
+  }
+  function clearFieldErrors() {
+    Object.keys(FIELD_RULES).forEach(id => {
+      const el = document.getElementById(id);
+      el.classList.remove('invalid'); el.removeAttribute('aria-invalid'); delete el.dataset.touched;
+      const p = document.getElementById('err-' + id); if (p) { p.hidden = true; p.textContent = ''; }
+    });
+  }
+  Object.keys(FIELD_RULES).forEach(id => {
+    const el = document.getElementById(id);
+    fieldErrorEl(el);
+    el.addEventListener('blur', e => {
+      el.dataset.touched = '1';
+      // Don't validate when focus moves to a button: a message appearing would shift the layout
+      // under the pointer and swallow the click. The button's own handler validates everything.
+      if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('button')) return;
+      validateField(el);
+    });
+    el.addEventListener('input', () => { if (el.dataset.touched || el.classList.contains('invalid')) validateField(el); });
+  });
+  ['room-width-input', 'room-height-input'].forEach(id => document.getElementById(id).addEventListener('input', () => {
+    ['cupboards-input', 'shelves-input'].forEach(cid => { const c = document.getElementById(cid); if (c.dataset.touched || c.classList.contains('invalid')) validateField(c); });
+  }));
+  [['cust-name', 80], ['cust-phone', 25], ['cust-email', 120], ['cust-address', 200]].forEach(([id, n]) => document.getElementById(id).setAttribute('maxlength', String(n + 20)));
+
+  function getValidatedConfiguration() {
+    const bad = validateFields(CONFIG_FIELDS);
+    if (bad.length) {
+      focusField(bad[0]);
+      return { error: bad.length === 1 ? 'Fix the highlighted field to continue.' : `Fix the ${bad.length} highlighted fields to continue.` };
+    }
+    return {
+      cupboards: Number(cupboardsInput.value),
+      shelves: Number(shelvesInput.value),
+      room: { width: Number(roomWidthInput.value), height: Number(roomHeightInput.value), depth: Number(roomDepthInput.value) }
+    };
+  }
+
+  function calculateRoomMetrics(design) {
+    const { cupboards, shelves, room } = design;
+    const gapMm = 25, wallUsage = 0.92;
+    const minW = 400, maxW = 900;          // real carcass widths: 400-900 mm
+    const plinthMm = 90, crownMm = 30;     // toe-kick and top rail
+    const cabinetRunMm = room.width * wallUsage;
+
+    // Dynamic layout: fit as many cabinets per wall as their minimum width allows,
+    // then spill the rest onto extra wall runs, balanced evenly.
+    const perRun = Math.max(1, Math.floor((cabinetRunMm + gapMm) / (minW + gapMm)));
+    const runCount = Math.ceil(cupboards / perRun);
+    const base = Math.floor(cupboards / runCount), extra = cupboards % runCount;
+    const runs = Array.from({ length: runCount }, (_, i) => base + (i < extra ? 1 : 0));
+    const maxCount = Math.max(...runs);
+    const rawWidth = (cabinetRunMm - gapMm * (maxCount - 1)) / maxCount;
+    const cabinetWidthMm = Math.max(1, Math.min(maxW, rawWidth));
+
+    // Cupboard height follows the shelf count: ~400 mm per shelf (a real fixed-pitch bookcase), capped by the room.
+    const maxCabinetMm = room.height * 0.88;
+    const maxAreaMm = Math.max(maxCabinetMm * 0.5, maxCabinetMm - plinthMm - crownMm);
+    const shelfPitchMm = Math.min(400, maxAreaMm / shelves);
+    const shelfAreaMm = shelfPitchMm * shelves;
+    const cabinetHeightMm = shelfAreaMm + plinthMm + crownMm;
+    const cabinetDepthMm = room.depth * 0.82;
+    const comfortableCupboards = Math.max(1, Math.floor(room.width / 600));
+    const comfortableShelves = Math.max(1, Math.floor(maxCabinetMm / 300));
+
+    return {
+      runs, gapMm, plinthMm, crownMm, shelfAreaMm,
+      cabinetRunMm, cabinetWidthMm, cabinetHeightMm, shelfPitchMm, cabinetDepthMm,
+      comfortableCupboards, comfortableShelves,
+      widthTight: cabinetWidthMm < minW,
+      shelfTight: shelfPitchMm < 180,
+      depthTight: cabinetDepthMm < 300
+    };
+  }
+
+  // Fit the wall to the available viewport width; every size is mm x scale so
+  // proportions always stay physically true and the layout reflows on resize.
+  function applyScale(design, runCount) {
+    applyScaleNow(design, runCount);
+    requestAnimationFrame(() => requestAnimationFrame(() => applyScaleNow(design, runCount)));   // re-fit once the layout has settled
+  }
+  // Re-fit whenever the canvas itself changes size (door toolbar showing/hiding, window resize, text wrapping).
+  let fitTimer = 0;
+  new ResizeObserver(() => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { if (currentDesign && !room.closest('[hidden]')) applyScaleNow(currentDesign, calculateRoomMetrics(currentDesign).runs.length + 1); }, 60); }).observe(room);
+  function applyScaleNow(design, runCount) {
+    const avail = Math.max(200, room.clientWidth - 42);
+    const GAP = 24, vBudget = window.matchMedia('(min-width: 961px)').matches && room.clientHeight > 200 ? Math.max(240, room.clientHeight - 48) : Math.max(380, Math.min(window.innerHeight - 160, 760));
+    // Pick the number of walls per row that gives the biggest drawing that still fits the screen.
+    let best = { scale: 0, cols: 1 };
+    for (let cols = 1; cols <= runCount; cols++) {
+      const rows = Math.ceil(runCount / cols);
+      const sc = Math.min((avail - (cols - 1) * GAP) / (cols * design.room.width),
+                          (vBudget - (rows - 1) * GAP) / (rows * design.room.height), 0.4);
+      if (sc > best.scale * 1.02) best = { scale: sc, cols };
+    }
+    room.style.setProperty('--scale', best.scale.toFixed(5));
+    if (window.matchMedia('(min-width: 961px)').matches) {   // shrink until nothing needs scrolling inside the canvas
+      for (let i = 0; i < 6 && room.scrollHeight > room.clientHeight + 1; i++) {
+        best.scale *= Math.max(0.5, (room.clientHeight - 6) / room.scrollHeight);
+        room.style.setProperty('--scale', best.scale.toFixed(5));
+      }
+    }
+    const runsEl = room.querySelector('.runs');
+    if (runsEl) { runsEl.style.setProperty('--gap', GAP + 'px'); runsEl.style.setProperty('--cols', best.cols); }
+    room.classList.toggle('compact', calculateRoomMetrics(design).cabinetWidthMm * best.scale < 105);
+  }
+
+  function showError(text) {
+    errorMsg.textContent = text;
+    errorMsg.hidden = false;
+  }
+  function clearError() {
+    errorMsg.hidden = true;
+    errorMsg.textContent = '';
+  }
+
+  // =========================================================
+  // Door physics: semi-implicit Euler, fixed 1/240 s step.
+  //  closed : hinge friction + door-closer spring, hard stops (frame / door stop) with restitution
+  //  sliding: rolling friction (near-critical damping), end-stop bounce
+  //  toplift: gas strut opens (damped spring); closing is driven by gravity and slams on the frame
+  // p = 0 closed ... 1 fully open. Collisions at 0 and 1 reflect velocity with restitution e.
+  // =========================================================
+  const PHYS = {
+    closed:  { k: 60, c: 10, e: 0.30 },
+    sliding: { k: 80, c: 17, e: 0.35 },
+    toplift: { k: 40, c: 9,  e: 0.15, g: 5.5, cFall: 1.2, eFall: 0.30 }
+  };
+  const doorState = new Map();
+  let physRAF = 0, physLast = 0, physAcc = 0;
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function physicsTo(row, open) {
+    let st = doorState.get(row);
+    if (!st) { st = { p: 0, v: 0, target: 0 }; doorState.set(row, st); }
+    st.target = open ? 1 : 0;
+    if (reduceMotion) { st.p = st.target; st.v = 0; row.style.setProperty('--p', st.p); return; }
+    st.active = true;
+    if (!physRAF) { physLast = performance.now(); physAcc = 0; physRAF = requestAnimationFrame(physLoop); }
+  }
+  function physLoop(now) {
+    physAcc += Math.min(0.05, (now - physLast) / 1000); physLast = now;
+    const DT = 1 / 240;
+    let anyActive = false;
+    while (physAcc >= DT) {
+      physAcc -= DT;
+      doorState.forEach((st, row) => {
+        if (!st.active) return;
+        const m = PHYS[row.dataset.style] || PHYS.closed;
+        let F;
+        let e = m.e;
+        if (row.dataset.style === 'toplift' && st.target === 0) { F = -m.g - m.cFall * st.v; e = m.eFall; }
+        else F = m.k * (st.target - st.p) - m.c * st.v;
+        st.v += F * DT; st.p += st.v * DT;
+        if (st.p < 0) { st.p = 0; st.v = -st.v * e; }
+        if (st.p > 1) { st.p = 1; st.v = -st.v * e; }
+        if (Math.abs(st.v) < 0.004 && Math.abs(st.p - st.target) < 0.003) { st.p = st.target; st.v = 0; st.active = false; }
+      });
+    }
+    doorState.forEach((st, row) => {
+      row.style.setProperty('--p', st.p.toFixed(4));
+      if (st.active) anyActive = true;
+    });
+    physRAF = anyActive ? requestAnimationFrame(physLoop) : 0;
+  }
+
+  // =========================================================
+  // Live clock (system time + time zone)
+  // =========================================================
+  const clockTime = document.getElementById('clock-time');
+  const clockDate = document.getElementById('clock-date');
+  function tickClock() {
+    const d = new Date();
+    clockTime.textContent = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    clockDate.textContent = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+      + ' · ' + (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  // =========================================================
+  // Seeded RNG (mulberry32) — deterministic per seed, so a given
+  // (spec, seed) pair always reproduces the same artwork, while different
+  // seeds (i.e. Redesigns) visibly change the artwork.
+  // =========================================================
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function randomSeed(excludeSeed = null) {
+    // Generate a fresh 32-bit seed; Redesign explicitly excludes the prior seed.
+    let seed;
+    do {
+      seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+    } while (seed === excludeSeed);
+    return seed;
+  }
+
+  function pick(rng, arr) {
+    return arr[Math.floor(rng() * arr.length) % arr.length];
+  }
+  function range(rng, min, max) {
+    return min + rng() * (max - min);
+  }
+
+  // =========================================================
+  // Procedural SVG rendering
+  // =========================================================
+  // Level-of-detail: very large designs skip fine book detail and entrance animations.
+  let LITE = false, NO_ANIM = false;
+  let designTone = null;
+  const WOOD_TONES = [
+    { frame: '#7a4419', panel: '#8a5a2b', light: '#c58a4a', dark: '#5c3210' },
+    { frame: '#6b3d10', panel: '#7c4e24', light: '#b87c3f', dark: '#4a2a0c' },
+    { frame: '#8a5a2b', panel: '#9c6a35', light: '#d59a5a', dark: '#6b3d10' },
+    { frame: '#5c3a1e', panel: '#6e4626', light: '#a97a48', dark: '#3f2712' },
+    { frame: '#7c4e24', panel: '#8f6234', light: '#c99257', dark: '#5a3818' }
+  ];
+  const BOOK_PALETTES = [
+    ['#b45309', '#0f766e', '#7c3aed', '#be123c', '#1d4ed8', '#a16207'],
+    ['#065f46', '#9d174d', '#1e3a8a', '#92400e', '#5b21b6', '#0e7490'],
+    ['#7f1d1d', '#155e75', '#3730a3', '#166534', '#a16207', '#831843'],
+    ['#0c4a6e', '#78350f', '#4c1d95', '#831843', '#14532d', '#9a3412']
+  ];
+  const HANDLE_COLORS = ['#f0c05a', '#e8b84d', '#d4a54a', '#f4d78a', '#c9963a'];
+
+  // Renders ONE cupboard as an SVG string (1 unit = 3 mm, so proportions are real).
+  // Shelf heights are graduated like real furniture: tallest at the bottom,
+  // shortest at the top, with a toe-kick plinth and a top rail.
+  function cupboardSVG(shelves, style, rng, cupboardIndex, metrics) {
+    const U = 3;
+    const w = metrics.cabinetWidthMm / U;
+    const depthPx = Math.max(5, Math.min(14, metrics.cabinetDepthMm / 70));
+    const svgW = w + depthPx;
+    const plinth = metrics.plinthMm / U, crown = metrics.crownMm / U;
+    const area = metrics.shelfAreaMm / U;
+    const weights = [];
+    for (let i = 0; i < shelves; i++) {
+      weights.push(1); // every shelf the same height, as on a real fixed-pitch bookcase
+    }
+    const wsum = weights.reduce((a, b) => a + b, 0);
+    const rows = weights.map(x => x / wsum * area);
+    const h = crown + area + plinth;
+    const tone = designTone || pick(rng, WOOD_TONES); // one wood finish for the whole design
+    const bookPalette = pick(rng, BOOK_PALETTES);
+    const gid = `carcass${cupboardIndex}`;
+
+    let svg = `<svg viewBox="0 0 ${svgW.toFixed(1)} ${h.toFixed(1)}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cupboard ${cupboardIndex} with ${shelves} ${style} shelves, ${Math.round(metrics.cabinetWidthMm)} mm wide">`;
+    svg += `<defs>
+      <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="${tone.dark}"/>
+        <stop offset="12%" stop-color="${tone.panel}"/>
+        <stop offset="88%" stop-color="${tone.panel}"/>
+        <stop offset="100%" stop-color="${tone.dark}"/>
+      </linearGradient>
+    </defs>`;
+    svg += `<polygon points="${w},0 ${svgW.toFixed(1)},${Math.min(9, depthPx * 0.9).toFixed(1)} ${svgW.toFixed(1)},${h.toFixed(1)} ${w},${h.toFixed(1)}" fill="${tone.dark}" opacity="0.62" pointer-events="none"/>`;
+    svg += `<rect x="0" y="0" width="${w}" height="${h.toFixed(1)}" fill="url(#${gid})"/>`;
+
+    let y0 = crown;
+    for (let i = 0; i < shelves; i++) {
+      const rowH = rows[i];
+      const shelfRng = mulberry32((rng() * 4294967296) >>> 0);
+      if (style === 'open') {
+        svg += `<g class="door-row open-row">${booksRow(y0, rowH, w, shelfRng, bookPalette, tone)}</g>`;
+      } else if (style === 'closed') {
+        svg += `<g class="door-row closed-row interactive-door" data-shelf="${i + 1}" tabindex="0" role="button" aria-pressed="false" aria-label="Cupboard ${cupboardIndex}, shelf ${i + 1}, closed door. Activate to open or close">${closedDoorRow(y0, rowH, w, shelfRng, tone)}</g>`;
+      } else if (style === 'sliding') {
+        svg += `<g class="door-row sliding-row interactive-door" data-shelf="${i + 1}" tabindex="0" role="button" aria-pressed="false" aria-label="Cupboard ${cupboardIndex}, shelf ${i + 1}, sliding doors. Activate to open or close">${slidingDoorRow(y0, rowH, w, shelfRng, tone)}</g>`;
+      } else if (style === 'toplift') {
+        svg += `<g class="door-row lift-row interactive-door" data-shelf="${i + 1}" tabindex="0" role="button" aria-pressed="false" aria-label="Cupboard ${cupboardIndex}, shelf ${i + 1}, top lift door. Activate to open or close">${topliftDoorRow(y0, rowH, w, shelfRng, tone)}</g>`;
+      }
+      if (i > 0) {
+        svg += `<rect x="0" y="${(y0 - 3).toFixed(1)}" width="${w}" height="6" fill="${tone.dark}"/>`;
+        svg += `<rect x="0" y="${(y0 - 3).toFixed(1)}" width="${w}" height="1.6" fill="${tone.light}" opacity="0.5"/>`;
+      }
+      y0 += rowH;
+    }
+
+    // top rail and recessed toe-kick plinth
+    svg += `<rect x="0" y="0" width="${w}" height="${crown}" fill="${tone.light}"/>`;
+    svg += `<rect x="0" y="${crown - 1.5}" width="${w}" height="1.5" fill="${tone.dark}" opacity="0.6"/>`;
+    svg += `<rect x="0" y="${(h - plinth).toFixed(1)}" width="${w}" height="${plinth.toFixed(1)}" fill="${tone.dark}"/>`;
+    svg += `<rect x="3" y="${(h - plinth + 2).toFixed(1)}" width="${w - 6}" height="${(plinth - 2).toFixed(1)}" fill="black" opacity="0.35"/>`;
+
+    svg += `<rect x="0" y="0" width="${w}" height="${h.toFixed(1)}" fill="black" opacity="0.05" pointer-events="none"/>`;
+    svg += `<rect x="0" y="0" width="6" height="${h.toFixed(1)}" fill="black" opacity="0.18" pointer-events="none"/>`;
+    svg += `<rect x="${w - 6}" y="0" width="6" height="${h.toFixed(1)}" fill="black" opacity="0.18" pointer-events="none"/>`;
+    svg += `</svg>`;
+    return svg;
+  }
+
+  function booksRow(y0, rowH, w, rng, palette, tone) {
+    let out = `<rect x="2" y="${y0 + 2}" width="${w - 4}" height="${rowH - 4}" fill="${tone.frame}" opacity="0.35"/>`;
+    let x = 6;
+    const floorY = y0 + rowH - 4;
+    while (x < w - 10) {
+      const bw = LITE ? range(rng, 16, 26) : range(rng, 8, 13);
+      if (x + bw > w - 6) break;
+      const bh = rowH <= 110 ? range(rng, rowH * 0.55, rowH * 0.85) : Math.min(rowH * 0.88, range(rng, 70, 105));
+      const by = floorY - bh;
+      const color = pick(rng, palette);
+      const tilt = !LITE && rng() < 0.12 ? range(rng, -9, -3) : 0; // leaning books tip toward the gap, like real shelves
+      if (!LITE) out += `<g transform="rotate(${tilt.toFixed(1)} ${(x + bw / 2).toFixed(1)} ${floorY.toFixed(1)})">`;
+      out += `<rect class="book" x="${x.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${color}" stroke="rgba(0,0,0,0.25)" stroke-width="0.6"/>`;
+      if (!LITE) out += `<rect x="${x.toFixed(1)}" y="${by.toFixed(1)}" width="${(bw * 0.28).toFixed(1)}" height="${bh.toFixed(1)}" fill="white" opacity="0.12"/>`;
+      if (!LITE) out += `</g>`;
+      x += bw + range(rng, 1, 3);
+    }
+    // faint shelf floor shadow
+    out += `<rect x="2" y="${floorY - 1}" width="${w - 4}" height="3" fill="black" opacity="0.15"/>`;
+    return out;
+  }
+
+  function closedDoorRow(y0, rowH, w, rng, tone) {
+    const pad = 3;
+    const px = pad, py = y0 + pad, pw = w - pad * 2, ph = rowH - pad * 2;
+    const handleColor = pick(rng, HANDLE_COLORS);
+    const leaves = w >= 210 ? 2 : 1;          // >= ~630 mm wide: double doors, like real cabinets
+    const seam = leaves === 2 ? 1.5 : 0;
+    const lw = (pw - seam) / leaves;
+    let out = '';
+    out += `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="${tone.dark}"/>`;
+    out += booksRow(y0, rowH, w, mulberry32((rng() * 4294967296) >>> 0), BOOK_PALETTES[1], tone);
+    out += `<rect x="0" y="${y0}" width="${w}" height="${rowH}" fill="black" opacity="0.22" pointer-events="none"/>`;
+    for (let k = 0; k < leaves; k++) {
+      const lx = px + k * (lw + seam);
+      const right = leaves === 2 && k === 1;   // right leaf hinges on the right edge
+      const inset = 4;
+      const inset2 = inset + Math.min(6, ph * 0.14);
+      out += `<g class="closed-door-visual door-panel${right ? ' hinge-right' : ''}" data-door-face="closed">`;
+      out += `<rect x="${lx + inset}" y="${py + inset}" width="${lw - inset * 2}" height="${ph - inset * 2}" fill="${tone.panel}" stroke="${tone.dark}" stroke-width="1.4"/>`;
+      out += `<rect x="${lx + inset2}" y="${py + inset2}" width="${lw - inset2 * 2}" height="${ph - inset2 * 2}" fill="none" stroke="${tone.light}" stroke-width="1" opacity="0.7"/>`;
+      out += `<rect x="${lx + inset2 + 1.5}" y="${py + inset2 + 1.5}" width="${lw - inset2 * 2 - 3}" height="${ph - inset2 * 2 - 3}" fill="none" stroke="${tone.dark}" stroke-width="1" opacity="0.6"/>`;
+      out += `<rect x="${lx + inset}" y="${py + inset}" width="${(lw - inset * 2) * 0.3}" height="${ph - inset * 2}" fill="white" opacity="0.06"/>`;
+      // handle sits on the free edge, opposite the hinge
+      const hx = right ? lx + lw * 0.14 : lx + lw * 0.86;
+      const hy = py + ph / 2;
+      out += `<circle cx="${hx}" cy="${hy}" r="${Math.min(4.5, ph * 0.09)}" fill="${handleColor}" stroke="${tone.dark}" stroke-width="0.6"/>`;
+      out += `<circle cx="${hx - 1}" cy="${hy - 1}" r="${Math.min(1.6, ph * 0.03)}" fill="white" opacity="0.6"/>`;
+      out += `</g>`;
+    }
+    out += `<rect class="door-hit" x="0" y="${y0}" width="${w}" height="${rowH}"/>`;
+    return out;
+  }
+
+  function slidingDoorRow(y0, rowH, w, rng, tone) {
+    const panelW = w * range(rng, 0.55, 0.62);
+    const railH = Math.min(6, Math.max(2, rowH / 9));
+    const handleColor = pick(rng, HANDLE_COLORS);
+    const glassTint = pick(rng, ['rgba(220,240,255,0.42)', 'rgba(230,225,255,0.38)', 'rgba(255,240,220,0.32)']);
+    let out = '';
+    out += `<rect x="0" y="${y0}" width="${w}" height="${rowH}" fill="${tone.dark}" opacity="0.72"/>`;
+    out += booksRow(y0, rowH, w, rng, BOOK_PALETTES[0], tone);
+    out += `<rect x="0" y="${y0}" width="${w}" height="${railH}" fill="${tone.dark}"/>`;
+    out += `<rect x="0" y="${y0 + rowH - railH}" width="${w}" height="${railH}" fill="${tone.dark}"/>`;
+    const backX = w - panelW;
+    const overlapW = Math.max(0, panelW * 2 - w);
+    // Back/right sliding panel: its handle is part of the moving panel so it
+    // travels with that door when the panel slides open.
+    const handleH = Math.min(18, rowH * 0.42);
+    const handleY = y0 + rowH / 2 - handleH / 2;
+    out += `<g class="sliding-back" transform="translate(0 0)">`;
+    out += `<rect x="${backX}" y="${y0 + railH}" width="${panelW}" height="${rowH - railH * 2}" fill="${glassTint}" stroke="${tone.light}" stroke-width="1.6"/>`;
+    out += `<line x1="${backX + panelW / 2}" y1="${y0 + railH}" x2="${backX + panelW / 2}" y2="${y0 + rowH - railH}" stroke="${tone.light}" stroke-width="0.8" opacity="0.5"/>`;
+    out += `<rect class="sliding-handle" x="${backX + 5}" y="${handleY}" width="3.5" height="${handleH}" rx="1.5" fill="${handleColor}"/>`;
+    out += `<rect x="${backX + 4.2}" y="${handleY - 1}" width="5.1" height="2" rx="1" fill="white" opacity="0.22"/>`;
+    out += `</g>`;
+    // Explicit overlap shading remains stationary relative to the shelf, making
+    // the front/back relationship easy to read while the panels move.
+    if (overlapW > 0) {
+      out += `<rect x="${backX}" y="${y0 + railH}" width="${overlapW}" height="${rowH - railH * 2}" fill="black" opacity="0.16" pointer-events="none"/>`;
+    }
+    // Front/left sliding panel: its handle is also a child of the moving panel.
+    out += `<g class="sliding-front" transform="translate(0 0)">`;
+    out += `<rect x="0" y="${y0 + railH}" width="${panelW}" height="${rowH - railH * 2}" fill="${glassTint}" stroke="${tone.light}" stroke-width="1.6"/>`;
+    out += `<line x1="${panelW / 2}" y1="${y0 + railH}" x2="${panelW / 2}" y2="${y0 + rowH - railH}" stroke="${tone.light}" stroke-width="0.8" opacity="0.5"/>`;
+    out += `<rect class="sliding-handle" x="${panelW - 8}" y="${handleY}" width="3.5" height="${handleH}" rx="1.5" fill="${handleColor}"/>`;
+    out += `<rect x="${panelW - 8.8}" y="${handleY - 1}" width="5.1" height="2" rx="1" fill="white" opacity="0.22"/>`;
+    out += `</g>`;
+    out += `<rect class="door-hit" x="0" y="${y0}" width="${w}" height="${rowH}"/>`;
+    return out;
+  }
+
+  function topliftDoorRow(y0, rowH, w, rng, tone) {
+    const pad = Math.min(4, rowH * 0.08);
+    const px = pad, py = y0 + pad, pw = w - pad * 2, ph = rowH - pad * 2;
+    const handleColor = pick(rng, HANDLE_COLORS);
+    const hingeY = py + 2;
+    const handleW = Math.min(24, pw * 0.32);
+    let out = '';
+
+    // Recess behind the flap. The door is hinged at its TOP edge, matching
+    // real upward-opening flap/lift hardware; the panel rises away from the
+    // opening rather than rotating around its centre or bottom edge.
+    out += `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="${tone.dark}"/>`;
+    out += booksRow(y0, rowH, w, mulberry32((rng() * 4294967296) >>> 0), BOOK_PALETTES[2], tone);
+    out += `<rect x="0" y="${y0}" width="${w}" height="${rowH}" fill="black" opacity="0.22" pointer-events="none"/>`;
+
+    // Concealed/top hinge barrels.
+    out += `<g class="lift-hinges" aria-hidden="true">`;
+    for (const hx of [px + pw * 0.18, px + pw * 0.82]) {
+      out += `<circle cx="${hx}" cy="${hingeY}" r="2.7" fill="${tone.dark}" stroke="${tone.light}" stroke-width="0.8"/>`;
+      out += `<circle cx="${hx}" cy="${hingeY}" r="1.1" fill="${tone.light}" opacity="0.8"/>`;
+    }
+    out += `</g>`;
+
+    // Lift support arms / gas-strut cues anchored to the cabinet sides.
+    const leftAnchorX = px + 8;
+    const rightAnchorX = px + pw - 8;
+    const armY = py + ph * 0.72;
+    out += `<g class="lift-hardware" aria-hidden="true">`;
+    out += `<line class="lift-arm" x1="${leftAnchorX}" y1="${armY}" x2="${px + pw * 0.22}" y2="${py + ph * 0.40}" stroke="${tone.light}" stroke-width="2.2" stroke-linecap="round"/>`;
+    out += `<line class="lift-arm" x1="${rightAnchorX}" y1="${armY}" x2="${px + pw * 0.78}" y2="${py + ph * 0.40}" stroke="${tone.light}" stroke-width="2.2" stroke-linecap="round"/>`;
+    out += `<circle cx="${leftAnchorX}" cy="${armY}" r="2.3" fill="${tone.dark}" stroke="${tone.light}" stroke-width="0.8"/>`;
+    out += `<circle cx="${rightAnchorX}" cy="${armY}" r="2.3" fill="${tone.dark}" stroke="${tone.light}" stroke-width="0.8"/>`;
+    out += `</g>`;
+
+    // Whole flap pivots from the TOP hinge. The vertical scale is a front-view
+    // projection of the flap rotating upward out of the cabinet plane: as the
+    // opening angle grows, its visible height foreshortens while the top hinge
+    // remains fixed. This is much closer to real lift-up flap motion than a
+    // centre/bottom rotation.
+    out += `<g class="lift-panel">`;
+    out += `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="${tone.panel}" stroke="${tone.dark}" stroke-width="1.4"/>`;
+    out += `<rect x="${px + 3}" y="${py + 3}" width="${pw - 6}" height="${ph - 6}" fill="none" stroke="${tone.light}" stroke-width="1" opacity="0.65"/>`;
+    out += `<rect x="${px + 4}" y="${py + 4}" width="${pw * 0.35}" height="${ph - 8}" fill="white" opacity="0.05"/>`;
+    out += `<rect x="${px + pw / 2 - handleW / 2}" y="${py + ph - Math.min(11, ph * 0.22)}" width="${handleW}" height="4.5" rx="2.25" fill="${handleColor}"/>`;
+    out += `<rect x="${px}" y="${py + ph - 3}" width="${pw}" height="3" fill="black" opacity="0.18"/>`;
+    out += `</g>`;
+
+    // Full shelf hit target remains independent of the moving flap so the
+    // customer can click anywhere in the shelf section to operate the door.
+    out += `<rect class="door-hit" x="0" y="${y0}" width="${w}" height="${rowH}"/>`;
+    return out;
+  }
+
+  // Builds the DOM wrapper (label + framed SVG) for one cupboard.
+  function buildCupboardEl(index, shelves, style, cupboardRng, metrics) {
+    const wrap = document.createElement('div');
+    wrap.className = NO_ANIM ? 'cupboard' : 'cupboard entering';
+    wrap.style.setProperty('--cabinet-width', `calc(${metrics.cabinetWidthMm.toFixed(1)}px * var(--scale))`);
+    wrap.style.setProperty('--cabinet-height', `calc(${metrics.cabinetHeightMm.toFixed(1)}px * var(--scale))`);
+
+    const top = document.createElement('div');
+    top.className = 'top';
+    top.textContent = `CUPBOARD ${index}`;
+    top.dataset.n = index;
+    wrap.appendChild(top);
+
+    const imgWrap = document.createElement('div');
+    imgWrap.className = 'cupboard-images';
+    imgWrap.innerHTML = cupboardSVG(shelves, style, cupboardRng, index, metrics);
+    wrap.appendChild(imgWrap);
+    return wrap;
+  }
+
+  // =========================================================
+  // Rendering a full design (called ONLY from Generate / Redesign)
+  // =========================================================
+  function renderDesign(design) {
+    const { shelves, doorStyle, seed } = design;
+    LITE = design.cupboards * design.shelves > 600;      // skip fine book detail
+    NO_ANIM = design.cupboards * design.shelves > 150;   // skip entrance animation (per-book animations are the costly part)
+    const metrics = calculateRoomMetrics(design);
+    const rng = mulberry32(seed);
+    designTone = WOOD_TONES[Math.abs(seed | 0) % WOOD_TONES.length];
+
+    const container = document.createElement('div');
+    container.className = 'runs preview-transition';
+    let n = 0;
+    metrics.runs.forEach((count, ri) => {
+      const run = document.createElement('div');
+      run.className = 'run';
+      run.style.width = `calc(${design.room.width}px * var(--scale))`;
+      run.style.height = `calc(${design.room.height}px * var(--scale))`;
+      run.style.gap = `calc(${metrics.gapMm}px * var(--scale))`;
+      {
+        const label = document.createElement('span');
+        label.className = 'run-label';
+        label.textContent = `Wall ${ri + 1}`;
+        run.appendChild(label);
+      }
+      for (let k = 0; k < count; k++) {
+        n++;
+        const cupboardRng = mulberry32((rng() * 4294967296) >>> 0);
+        const el = buildCupboardEl(n, shelves, doorStyle, cupboardRng, metrics);
+        el.style.setProperty('--stagger', `${Math.min((n - 1) * 55, 900)}ms`);
+        run.appendChild(el);
+      }
+      container.appendChild(run);
+    });
+    // Wall 4: the room's entrance door (900 x 2100 mm, to scale). No cupboards stand here.
+    const doorWall = document.createElement('div');
+    doorWall.className = 'run door-wall';
+    doorWall.style.width = `calc(${design.room.width}px * var(--scale))`;
+    doorWall.style.height = `calc(${design.room.height}px * var(--scale))`;
+    doorWall.innerHTML = `<span class="run-label">Wall ${metrics.runs.length + 1} · entrance door</span><div class="room-door" style="width:calc(900px * var(--scale));height:calc(${Math.min(2100, design.room.height * 0.93)}px * var(--scale))"><i></i></div>`;
+    container.appendChild(doorWall);
+
+    doorState.clear();
+    room.innerHTML = '';
+    room.appendChild(container);
+    applyScale(design, metrics.runs.length + 1);
+
+    container.querySelectorAll('.cupboard.entering').forEach(cupboard => {
+      // animationend also bubbles up from child animations (books, doors), so a { once: true } listener
+      // would be spent by the wrong event and 'entering' would never be removed.
+      const done = event => {
+        if (event && event.animationName !== 'cupboardIn') return;
+        cupboard.classList.remove('entering');
+        cupboard.removeEventListener('animationend', done);
+      };
+      cupboard.addEventListener('animationend', done);
+      setTimeout(() => done(null), 1800 + Math.min(n * 55, 900));   // safety net
+    });
+    attachDoorInteractions();
+  }
+
+  function attachDoorInteractions() {
+    const rows = room.querySelectorAll('.interactive-door');
+    rows.forEach(row => {
+      const cupboard = row.closest('.cupboard');
+      const cupboardLabel = cupboard?.querySelector('.top')?.textContent || 'Cupboard';
+      const shelf = row.dataset.shelf;
+
+      const applyState = (open) => {
+        row.classList.toggle('is-open', open);
+        row.setAttribute('aria-pressed', String(open));
+        row.dataset.open = String(open);
+        row.dataset.style = currentDesign.doorStyle;
+        physicsTo(row, open);
+
+        // The CSS class is the single source of truth for the interactive transform.
+        // This avoids conflicts between SVG presentation attributes and CSS animations.
+
+        row.setAttribute('aria-label', `${cupboardLabel}, shelf ${shelf}, ${doorStyleLabel(currentDesign.doorStyle)} door. ${open ? 'Open' : 'Closed'}. Activate to ${open ? 'close' : 'open'}.`);
+      };
+
+      applyState(false);
+
+      const toggle = () => {
+        if (accepted || !currentDesign) return;
+        applyState(row.dataset.open !== 'true');
+      };
+
+      // Attach the interaction directly to the transparent shelf hit-target as
+      // well as the row itself. This avoids relying on SVG <g> event bubbling.
+      const hit = row.querySelector('.door-hit');
+      if (hit) {
+        hit.addEventListener('pointerdown', event => {
+          event.preventDefault();
+          event.stopPropagation();
+          toggle();
+        });
+        hit.addEventListener('click', event => {
+          event.preventDefault();
+          event.stopPropagation();
+        });
+      }
+
+      row.addEventListener('click', event => {
+        if (event.target === hit) return;
+        toggle();
+      });
+      row.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          toggle();
+        }
+      });
+    });
+  }
+
+  function setAllDoors(open) {
+    if (accepted || !currentDesign || currentDesign.doorStyle === 'open') return;
+    room.querySelectorAll('.interactive-door').forEach(row => {
+      row.classList.toggle('is-open', open);
+      row.dataset.open = String(open);
+      row.dataset.style = currentDesign.doorStyle;
+      row.setAttribute('aria-pressed', String(open));
+      physicsTo(row, open);
+      // Door motion is driven by the row's .is-open class.
+      const cupboardLabel = row.closest('.cupboard')?.querySelector('.top')?.textContent || 'Cupboard';
+      const shelf = row.dataset.shelf;
+      row.setAttribute('aria-label', `${cupboardLabel}, shelf ${shelf}, ${doorStyleLabel(currentDesign.doorStyle)} door. ${open ? 'Open' : 'Closed'}. Activate to ${open ? 'close' : 'open'}.`);
+    });
+  }
+
+  // =========================================================
+  // UI state transitions
+  // =========================================================
+  function setPreConfigUI() {
+    room.innerHTML = '';
+    room.appendChild(placeholder);
+    previewTitle.textContent = 'Preview';
+    previewHint.textContent = 'Nothing generated yet';
+    variationBadge.hidden = true;
+    acceptedBadge.hidden = true;
+    doorControls.hidden = true;
+    roomFitSummary.textContent = '';
+  }
+
+  function setGeneratedUI(design) {
+    previewTitle.textContent = 'Generated Design';
+    previewHint.textContent = `${design.cupboards} cupboard${design.cupboards === 1 ? '' : 's'} × ${design.shelves} ${design.shelves === 1 ? 'shelf' : 'shelves'} × ${doorStyleLabel(design.doorStyle)}`;
+    variationBadge.hidden = false;
+    variationBadge.textContent = `Variation #${design.variation}`;
+    acceptedBadge.hidden = true;
+    doorControls.hidden = design.doorStyle === 'open';
+    interactionHint.textContent = design.doorStyle === 'open'
+      ? ''
+      : 'Click an individual shelf door to open or close it, or use Open all / Close all.';
+
+    const metrics = calculateRoomMetrics(design);
+    const warnings = [];
+    if (metrics.widthTight) warnings.push('cabinet width is compressed');
+    if (metrics.shelfTight) warnings.push('shelf pitch is compact');
+    if (metrics.depthTight) warnings.push('cabinet depth is shallow');
+    const fitText = `Room ${design.room.width.toLocaleString()} × ${design.room.height.toLocaleString()} × ${design.room.depth.toLocaleString()} mm · run ${Math.round(metrics.cabinetRunMm).toLocaleString()} mm · each cabinet ≈ ${Math.round(metrics.cabinetWidthMm).toLocaleString()} mm W × ${Math.round(metrics.cabinetDepthMm).toLocaleString()} mm D · shelf pitch ≈ ${Math.round(metrics.shelfPitchMm).toLocaleString()} mm · ${metrics.runs.length} wall run${metrics.runs.length === 1 ? '' : 's'} (${metrics.runs.join('+')}) · planning guide ≈ ${metrics.comfortableCupboards} cupboards × ${metrics.comfortableShelves} shelves`;
+    roomFitSummary.textContent = warnings.length ? `${fitText} · Planning note: ${warnings.join(', ')}.` : fitText;
+  }
+
+  function doorStyleLabel(style) {
+    return { open: 'Open', closed: 'Closed', sliding: 'Sliding', toplift: 'Top Lift' }[style] || style;
+  }
+
+  function lockConfigInputs(lock) {
+    cupboardsInput.disabled = lock;
+    shelvesInput.disabled = lock;
+    doorButtons.forEach(b => { b.disabled = lock; });
+  }
+
+  // After Redesign the controls are unlocked: Accept stays available only while the form still matches what is on screen.
+  function specDirty() {
+    return !!currentDesign && (Number(cupboardsInput.value) !== currentDesign.cupboards || Number(shelvesInput.value) !== currentDesign.shelves ||
+      Number(roomWidthInput.value) !== currentDesign.room.width || Number(roomHeightInput.value) !== currentDesign.room.height ||
+      Number(roomDepthInput.value) !== currentDesign.room.depth || selectedDoorStyle !== currentDesign.doorStyle);
+  }
+  function syncAcceptState() {
+    if (!currentDesign || accepted) return;
+    if (!generateBtn.disabled) {          // editing mode (after Redesign)
+      acceptBtn.disabled = specDirty();
+      if (specDirty()) { statusMsg.textContent = 'Specification changed — click Generate Design to preview it before accepting.'; statusMsg.hidden = false; }
+    }
+  }
+  [cupboardsInput, shelvesInput, roomWidthInput, roomHeightInput, roomDepthInput].forEach(i => i.addEventListener('input', syncAcceptState));
+  doorButtons.forEach(b => b.addEventListener('click', syncAcceptState));
+
+  openAllBtn.addEventListener('click', () => setAllDoors(true));
+  closeAllBtn.addEventListener('click', () => setAllDoors(false));
+
+  // =========================================================
+  // Generate
+  // =========================================================
+  generateBtn.addEventListener('click', () => {
+    const result = getValidatedConfiguration();
+    if (result.error) {
+      showError(result.error);
+      return;
+    }
+    clearError();
+
+    currentDesign = {
+      cupboards: result.cupboards,
+      shelves: result.shelves,
+      doorStyle: selectedDoorStyle,
+      room: { ...result.room },
+      seed: randomSeed(),
+      variation: 1
+    };
+    hasGenerated = true;
+    accepted = false;
+
+    room.classList.remove('state-fade');
+    void room.offsetWidth;
+    renderDesign(currentDesign);
+    room.classList.add('state-fade');
+    setGeneratedUI(currentDesign);
+
+    lockConfigInputs(true);
+    generateBtn.disabled = true;
+    acceptBtn.disabled = false;
+    redesignBtn.disabled = false;
+    reconfigureBtn.hidden = true;
+    statusMsg.hidden = true;
+  });
+
+  // =========================================================
+  // Redesign — immediately create a new visual variation of the CURRENT
+  // specification, while also unlocking the controls for optional edits.
+  // Editing never changes the displayed design until Generate is clicked.
+  // Clicking Redesign again simply creates another variation of the current
+  // displayed specification, preserving its cupboards/shelves/doorStyle.
+  // =========================================================
+  redesignBtn.addEventListener('click', () => {
+    if (!currentDesign || accepted) return;
+
+    cupboardsInput.value = String(currentDesign.cupboards);
+    shelvesInput.value = String(currentDesign.shelves);
+    roomWidthInput.value = String(currentDesign.room.width);
+    roomHeightInput.value = String(currentDesign.room.height);
+    roomDepthInput.value = String(currentDesign.room.depth);
+    selectedDoorStyle = currentDesign.doorStyle;
+    doorButtons.forEach(btn => {
+      const active = btn.dataset.door === selectedDoorStyle;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    currentDesign = {
+      cupboards: currentDesign.cupboards,
+      shelves: currentDesign.shelves,
+      doorStyle: currentDesign.doorStyle,
+      room: { ...currentDesign.room },
+      seed: randomSeed(currentDesign.seed),
+      variation: currentDesign.variation + 1
+    };
+
+    hasGenerated = true;
+    accepted = false;
+    lockConfigInputs(false);
+    generateBtn.disabled = false;
+    acceptBtn.disabled = false;     // the variation on screen matches the spec, so it can be accepted as-is
+    redesignBtn.disabled = false;
+    clearError();
+
+    room.classList.remove('state-fade');
+    void room.offsetWidth;
+    renderDesign(currentDesign);
+    room.classList.add('state-fade');
+    setGeneratedUI(currentDesign);
+
+    statusMsg.textContent = 'New visual variation generated. Accept it as shown, click Redesign for another, or edit the specification and click Generate Design.';
+    statusMsg.hidden = false;
+  });
+
+  // =========================================================
+  // Accept — download exactly one JSON file for the current design,
+  // then lock everything down.
+  // =========================================================
+  acceptBtn.addEventListener('click', async () => {
+    if (!currentDesign) return;
+
+    const customer = {
+      name: custName.value.trim(),
+      phone: custPhone.value.trim(),
+      email: custEmail.value.trim(),
+      address: custAddress.value.trim()
+    };
+    const badCustomer = validateFields(CUSTOMER_FIELDS);
+    if (badCustomer.length) {
+      showError(badCustomer.length === 1 ? 'Fix the highlighted customer field before accepting.' : `Fix the ${badCustomer.length} highlighted customer fields before accepting.`);
+      focusField(badCustomer[0]);
+      return;
+    }
+    clearError();
+    acceptBtn.disabled = true;
+    const payload = {
+      customer,
+      cupboards: currentDesign.cupboards,
+      shelvesPerCupboard: currentDesign.shelves,
+      doorStyle: currentDesign.doorStyle,
+      room: { ...currentDesign.room },
+      variation: currentDesign.variation,
+      components: pendingComponents.map(c => ({ id: c.id, name: c.name, qty: c.qty }))
+    };
+    try {
+      if (editingId) { await api('PUT', '/api/customers/' + editingId, payload); editingId = null; }   // ALTER
+      else await api('POST', '/api/customers', payload);                                                // CREATE
+      await loadHistory();
+    } catch (e) {
+      showError(e.message); acceptBtn.disabled = false; return;
+    }
+
+    accepted = true;
+    previewTitle.textContent = 'Design Accepted';
+    acceptedBadge.hidden = false;
+    doorControls.hidden = true;
+
+    acceptBtn.disabled = true;
+    redesignBtn.disabled = true;
+    reconfigureBtn.hidden = false;
+    statusMsg.innerHTML = 'Design accepted on ' + esc(new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })) + ' — saved to History. <a href="#/history">View history</a>';
+    statusMsg.hidden = false;
+  });
+
+  // =========================================================
+  // Reconfigure — clear way back to editing a fresh specification
+  // =========================================================
+  reconfigureBtn.addEventListener('click', () => {
+    editingId = null; pendingComponents = []; renderPendingComponents();
+    hasGenerated = false;
+    accepted = false;
+    currentDesign = null;
+    [custName, custPhone, custEmail, custAddress].forEach(i => { i.value = ''; });
+    clearFieldErrors();
+    updateCustomerId();
+
+    lockConfigInputs(false);
+    generateBtn.disabled = false;
+    acceptBtn.disabled = true;
+    redesignBtn.disabled = true;
+    reconfigureBtn.hidden = true;
+    statusMsg.hidden = true;
+    clearError();
+
+    setPreConfigUI();
+  });
+
+  // =========================================================
+  // History (customer + accepted design), persisted in localStorage
+  // =========================================================
+  const custId = document.getElementById('cust-id');
+  const custName = document.getElementById('cust-name');
+  const custPhone = document.getElementById('cust-phone');
+  const custEmail = document.getElementById('cust-email');
+  const custAddress = document.getElementById('cust-address');
+  const historyBody = document.getElementById('history-body');
+  const historyTable = document.getElementById('history-table');
+  const historyEmpty = document.getElementById('history-empty');
+  const historySearch = document.getElementById('history-search');
+  const HISTORY_KEY = 'libraryCupboardHistory';
+  let history = [];
+
+  // Storage: Exp 3 Express REST API (GET/POST/PATCH/PUT/DELETE /api/customers). The server writes straight
+  // into the Exp 2 data file and keeps every Update/Alter in data/alter.json.
+  const API = location.protocol === 'file:' ? 'http://localhost:3001' : '';
+  let useServer = true;
+  const banner = document.getElementById('srv-banner');
+  async function api(method, url, body) {
+    let res;
+    try {
+      res = await fetch(API + url, { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+    } catch (e) {
+      banner.textContent = 'Cannot reach the Exp 3 server. Start it with "npm start" in the exp3 folder, then reload.'; banner.hidden = false;
+      throw new Error('Server not reachable (is exp3 running on port 3001?)');
+    }
+    let data = null; try { data = await res.json(); } catch (e) { /* empty */ }
+    if (!res.ok) throw new Error((data && data.error) || ('Request failed (' + res.status + ')'));
+    banner.hidden = true;
+    return data;
+  }
+  async function loadHistory() {
+    try { history = await api('GET', '/api/customers'); } catch (e) { history = []; }
+    renderHistory(); updateCustomerId();
+  }
+  async function saveHistory() { /* the server persists every change itself */ }
+  const normPhone = p => String(p || '').replace(/\D/g, '').slice(-10);
+  const idNum = id => parseInt(String(id).replace(/\D/g, ''), 10) || 0;
+  // Existing customer (same phone) keeps their ID; otherwise the next sequential CUST-0001 style ID.
+  function backfillIds() {
+    let changed = false;
+    let max = history.reduce((m, h) => Math.max(m, idNum(h.customerId)), 0);
+    const byPhone = new Map();
+    history.forEach(h => { if (h.customerId) byPhone.set(normPhone(h.customer.phone), h.customerId); });
+    [...history].sort((a, b) => String(a.acceptedAt).localeCompare(String(b.acceptedAt))).forEach(h => {
+      if (h.customerId) return;
+      const key = normPhone(h.customer.phone);
+      let id = byPhone.get(key);
+      if (!id) { id = 'CUST-' + String(++max).padStart(4, '0'); byPhone.set(key, id); }
+      h.customerId = id; changed = true;
+    });
+    return changed;
+  }
+  function customerIdFor(phone) {
+    const key = normPhone(phone);
+    if (key) { const hit = history.find(h => h.customerId && normPhone(h.customer.phone) === key); if (hit) return hit.customerId; }
+    const max = history.reduce((m, h) => Math.max(m, idNum(h.customerId)), 0);
+    return 'CUST-' + String(max + 1).padStart(4, '0');
+  }
+  function updateCustomerId() { custId.value = customerIdFor(custPhone.value); }
+  function addHistory(entry) {
+    history.unshift(entry);
+    saveHistory();
+    renderHistory();
+  }
+  function esc(t) {
+    return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  let sortKey = 'date', sortDir = 'desc', page = 1, pageSize = 10, groupMode = false, editingId = null;
+  const SORTERS = {
+    date: h => Date.parse(h.acceptedAt) || 0,
+    id: h => idNum(h.customerId),
+    name: h => String(h.customer.name).toLowerCase(),
+    design: h => h.cupboards * h.shelvesPerCupboard,
+    width: h => h.room.width
+  };
+  const DEFAULT_DIR = { date: 'desc', id: 'asc', name: 'asc', design: 'desc', width: 'desc' };
+  const sortSelect = document.getElementById('history-sort');
+  const pagerInfo = document.getElementById('pager-info');
+  const pgNum = document.getElementById('pg-num');
+  const navCount = document.getElementById('nav-count');
+
+  function renderHistory() {
+    if (typeof updateCustomerId === 'function') updateCustomerId();
+    navCount.textContent = history.length;
+    const q = historySearch.value.trim().toLowerCase();
+    const rows = history.filter(h => !q || [h.customerId, h.customer.name, h.customer.phone, h.customer.email].join(' ').toLowerCase().includes(q));
+    const key = SORTERS[sortKey];
+    if (groupMode) rows.sort((a, b) => idNum(a.customerId) - idNum(b.customerId) || (Date.parse(b.acceptedAt) || 0) - (Date.parse(a.acceptedAt) || 0));
+    else rows.sort((a, b) => {
+      const x = key(a), y = key(b);
+      const c = typeof x === 'string' ? x.localeCompare(y) : x - y;
+      return sortDir === 'asc' ? c : -c;
+    });
+    const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+    page = Math.min(Math.max(1, page), pages);
+    const start = (page - 1) * pageSize;
+    const slice = rows.slice(start, start + pageSize);
+
+    historyEmpty.hidden = rows.length > 0;
+    historyEmpty.textContent = history.length ? 'No matching records.' : 'No accepted designs yet.';
+    historyTable.hidden = rows.length === 0;
+    document.getElementById('pager').hidden = rows.length === 0;
+    pagerInfo.textContent = rows.length ? `Showing ${start + 1}–${start + slice.length} of ${rows.length}` : '';
+    pgNum.textContent = `Page ${page} / ${pages}`;
+    document.getElementById('pg-first').disabled = document.getElementById('pg-prev').disabled = page <= 1;
+    document.getElementById('pg-next').disabled = document.getElementById('pg-last').disabled = page >= pages;
+
+    document.querySelectorAll('#history-head th[data-col]').forEach(th => {
+      th.setAttribute('aria-sort', th.dataset.col === sortKey ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
+    });
+    sortSelect.value = `${sortKey}:${sortDir}`;
+
+    // Group the visible designs by customer; cards appear in the order their first design appears.
+    const groups = new Map();
+    slice.forEach(h => { if (!groups.has(h.customerId)) groups.set(h.customerId, []); groups.get(h.customerId).push(h); });
+    const fmtDate = iso => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const glyph = h => {
+      const n = Math.min(h.cupboards, 6), w = 52 / n;
+      let g = '';
+      for (let i = 0; i < n; i++) {
+        const x = i * w + 1;
+        g += `<rect x="${x.toFixed(1)}" y="1" width="${(w - 2).toFixed(1)}" height="40" rx="1.5"/>`;
+        const lines = Math.min(h.shelvesPerCupboard, 8);
+        for (let j = 1; j < lines; j++) { const y = 1 + 40 * j / lines; g += `<line x1="${(x + 1).toFixed(1)}" x2="${(x + w - 3).toFixed(1)}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/>`; }
+      }
+      return `<svg class="glyph" viewBox="0 0 52 42" aria-hidden="true">${g}</svg>`;
+    };
+    historyBody.innerHTML = [...groups.entries()].map(([cid, list]) => {
+      const c = list[0].customer;
+      const initials = c.name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+      const total = history.filter(x => x.customerId === cid).length;
+      return `<article class="ccard">
+        <header class="ccard-head">
+          <div class="avatar" aria-hidden="true">${esc(initials)}</div>
+          <div class="who"><h3>${esc(c.name)}</h3><p>${esc(c.phone)}</p>${c.email ? `<p>${esc(c.email)}</p>` : ''}${c.address ? `<p>${esc(c.address)}</p>` : ''}</div>
+          <span class="cid">${esc(cid)}</span>
+        </header>
+        <ul class="designs">${list.map(h => `<li class="design">
+          ${glyph(h)}
+          <div class="d-main"><strong>${h.cupboards} cupboard${h.cupboards === 1 ? '' : 's'} × ${h.shelvesPerCupboard} shelves</strong><span>${esc(doorStyleLabel(h.doorStyle))} doors · Variation ${h.variation}</span></div>
+          <div class="d-meta">${h.room.width} × ${h.room.height} × ${h.room.depth} mm · ${esc(fmtDate(h.acceptedAt))}${h.alteredAt ? ' · altered ' + esc(new Date(h.alteredAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })) : ''}</div>
+          ${(h.components && h.components.length) ? `<div class="chips">${h.components.map(k => `<span class="chip">${esc(k.name)} × ${k.qty}</span>`).join('')}</div>` : ''}
+          <div class="d-actions">
+            <button type="button" class="mini-btn" data-act="update" data-id="${esc(h.id)}">Update</button>
+            <button type="button" class="mini-btn" data-act="alter" data-id="${esc(h.id)}">Alter</button>
+            <button type="button" class="mini-btn" data-act="components" data-id="${esc(h.id)}">Components</button>
+            <button type="button" class="mini-btn danger" data-act="del" data-id="${esc(h.id)}">Delete</button>
+          </div></li>`).join('')}</ul>
+        <footer class="ccard-foot">
+          <button type="button" class="mini-btn" data-act="newdesign" data-id="${esc(list[0].id)}">New design</button>
+          <button type="button" class="mini-btn danger" data-cust="${esc(cid)}">Delete customer${total > 1 ? ` (${total} designs)` : ''}</button>
+        </footer>
+      </article>`;
+    }).join('');
+  }
+  document.getElementById('history-head').addEventListener('click', e => {
+    const b = e.target.closest('[data-sort]');
+    if (!b) return;
+    if (sortKey === b.dataset.sort) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+    else { sortKey = b.dataset.sort; sortDir = DEFAULT_DIR[sortKey]; }
+    page = 1; renderHistory();
+  });
+  sortSelect.addEventListener('change', () => { [sortKey, sortDir] = sortSelect.value.split(':'); page = 1; renderHistory(); });
+  document.getElementById('page-size').addEventListener('change', e => { pageSize = Number(e.target.value); page = 1; renderHistory(); });
+  document.getElementById('pg-first').addEventListener('click', () => { page = 1; renderHistory(); });
+  document.getElementById('pg-prev').addEventListener('click', () => { page--; renderHistory(); });
+  document.getElementById('pg-next').addEventListener('click', () => { page++; renderHistory(); });
+  document.getElementById('pg-last').addEventListener('click', () => { page = Infinity; renderHistory(); });
+
+  // ---- Page routing (#/create, #/history): two "pages" in one document, no reload ----
+  const pageCreate = document.getElementById('page-create');
+  const pageHistory = document.getElementById('history-section');
+  function route() {
+    const onHistory = location.hash === '#/history';
+    pageCreate.hidden = onHistory;
+    pageHistory.hidden = !onHistory;
+    const a = document.getElementById(onHistory ? 'nav-history' : 'nav-create');
+    const b = document.getElementById(onHistory ? 'nav-create' : 'nav-history');
+    a.setAttribute('aria-current', 'page'); b.removeAttribute('aria-current');
+    document.title = (onHistory ? 'History' : 'Create Design') + ' · Library Cupboard Designer';
+    if (!onHistory && currentDesign) applyScale(currentDesign, calculateRoomMetrics(currentDesign).runs.length + 1);
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route);
+  const pad = n => String(n);
+  async function doDelete(key, label) {
+    if (!confirm(label)) return;
+    try { await api('DELETE', '/api/customers/' + encodeURIComponent(key)); await loadHistory(); }
+    catch (e) { banner.textContent = e.message; banner.hidden = false; }
+  }
+  historyBody.addEventListener('click', e => {
+    const cbtn = e.target.closest('button[data-cust]');
+    if (cbtn) {
+      const id = cbtn.dataset.cust, n = history.filter(x => x.customerId === id).length;
+      doDelete(id, `Delete ${id} and all ${n} of their design(s)? This removes them from the data files and cannot be undone.`);
+      return;
+    }
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const h = history.find(x => x.id === btn.dataset.id);
+    if (!h) return;
+    if (btn.dataset.act === 'del') {
+      doDelete(h.id, `Delete ${h.customerId} – ${h.customer.name}'s ${h.cupboards}×${h.shelvesPerCupboard} design? It is removed from the data files and cannot be undone.`);
+      return;
+    }
+    if (btn.dataset.act === 'update') { openUpdate(h); return; }
+    if (btn.dataset.act === 'components') { openComponents(h); return; }
+    if (currentDesign) reconfigureBtn.click();
+    custName.value = h.customer.name; custPhone.value = h.customer.phone;
+    custEmail.value = h.customer.email; custAddress.value = h.customer.address;
+    clearFieldErrors(); updateCustomerId();
+    if (btn.dataset.act === 'alter') {
+      // Load the full specification; Accept will UPDATE this record instead of adding a new one.
+      editingId = h.id;
+      pendingComponents = (h.components || []).map(c => ({ ...c })); renderPendingComponents();
+      cupboardsInput.value = h.cupboards; shelvesInput.value = h.shelvesPerCupboard;
+      roomWidthInput.value = h.room.width; roomHeightInput.value = h.room.height; roomDepthInput.value = h.room.depth;
+      selectedDoorStyle = h.doorStyle;
+      doorButtons.forEach(b => {
+        const on = b.dataset.door === h.doorStyle;
+        b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on));
+      });
+      statusMsg.textContent = `Altering ${h.customerId}'s design. Change customer, racks, shelves, room, door style or components, Generate, then Accept to save the altered values.`;
+    } else {
+      editingId = null; pendingComponents = []; renderPendingComponents();
+      statusMsg.textContent = `New design for ${h.customerId} (${h.customer.name}). Set the specification, Generate, then Accept to save it as a new record.`;
+    }
+    statusMsg.hidden = false;
+    location.hash = '#/create';
+  });
+  const groupBtn = document.getElementById('history-group');
+  groupBtn.addEventListener('click', () => {
+    groupMode = !groupMode; page = 1;
+    groupBtn.setAttribute('aria-pressed', String(groupMode));
+    groupBtn.textContent = groupMode ? 'Ungroup' : 'Group by customer';
+    renderHistory();
+  });
+  document.getElementById('history-export').addEventListener('click', () => {
+    if (!history.length) return;
+    const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const lines = [['Date','Customer ID','Name','Phone','Email','Address','Cupboards','Shelves','Door style','Width','Height','Depth'].join(',')]
+      .concat(history.map(h => [h.acceptedAt, h.customerId, h.customer.name, h.customer.phone, h.customer.email, h.customer.address,
+        h.cupboards, h.shelvesPerCupboard, h.doorStyle, h.room.width, h.room.height, h.room.depth].map(q).join(',')));
+    const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'library-history.csv';
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  });
+  historySearch.addEventListener('input', () => { page = 1; renderHistory(); });
+  custPhone.addEventListener('input', updateCustomerId);
+
+
+  // =========================================================
+  // Extra components (create page)
+  // =========================================================
+  let pendingComponents = [];
+  const compSelect = document.getElementById('comp-select'), compQty = document.getElementById('comp-qty');
+  const compCustom = document.getElementById('comp-custom'), compErr = document.getElementById('comp-err'), compList = document.getElementById('comp-list');
+  const cuid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function renderPendingComponents() {
+    compList.innerHTML = pendingComponents.map(c => `<li><span>${esc(c.name)} × ${c.qty}</span><button type="button" data-rm="${esc(c.id)}" aria-label="Remove ${esc(c.name)}">×</button></li>`).join('');
+  }
+  compSelect.addEventListener('change', () => { compCustom.hidden = compSelect.value !== '__custom'; if (!compCustom.hidden) compCustom.focus(); });
+  document.getElementById('comp-add').addEventListener('click', () => {
+    const name = (compSelect.value === '__custom' ? compCustom.value : compSelect.value).trim();
+    const qty = Number(compQty.value);
+    const msg = !name ? 'Enter a component name.' : name.length > 60 ? 'Component name is too long (max 60).' : (!Number.isInteger(qty) || qty < 1 || qty > 999) ? 'Quantity must be a whole number from 1 to 999.' : '';
+    compErr.textContent = msg; compErr.hidden = !msg;
+    if (msg) return;
+    const same = pendingComponents.find(c => c.name.toLowerCase() === name.toLowerCase());
+    if (same) same.qty = Math.min(999, same.qty + qty); else pendingComponents.push({ id: cuid(), name, qty });
+    compCustom.value = ''; compQty.value = 1; renderPendingComponents();
+    if (accepted === false && currentDesign) acceptBtn.disabled = false;
+  });
+  compList.addEventListener('click', e => {
+    const b = e.target.closest('button[data-rm]'); if (!b) return;
+    pendingComponents = pendingComponents.filter(c => c.id !== b.dataset.rm); renderPendingComponents();
+  });
+
+  // =========================================================
+  // Update dialog: phone, email, racks, shelves  -> PATCH /api/customers/:id
+  // =========================================================
+  const updDlg = document.getElementById('upd-dialog'), updErr = document.getElementById('upd-err');
+  let updRec = null;
+  function openUpdate(h) {
+    updRec = h;
+    document.getElementById('upd-title').textContent = `Update ${h.customerId} – ${h.customer.name}`;
+    document.getElementById('upd-phone').value = h.customer.phone;
+    document.getElementById('upd-email').value = h.customer.email || '';
+    document.getElementById('upd-cup').value = h.cupboards;
+    document.getElementById('upd-shl').value = h.shelvesPerCupboard;
+    updErr.hidden = true; updDlg.showModal();
+  }
+  document.getElementById('upd-cancel').addEventListener('click', () => updDlg.close());
+  document.getElementById('upd-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const body = {};
+    const phone = document.getElementById('upd-phone').value.trim(), email = document.getElementById('upd-email').value.trim();
+    const cup = document.getElementById('upd-cup').value.trim(), shl = document.getElementById('upd-shl').value.trim();
+    if (phone !== updRec.customer.phone) body.phone = phone;
+    if (email !== (updRec.customer.email || '')) body.email = email;
+    if (cup !== String(updRec.cupboards)) body.cupboards = Number(cup);
+    if (shl !== String(updRec.shelvesPerCupboard)) body.shelvesPerCupboard = Number(shl);
+    if (cup === '' || shl === '' || (body.cupboards !== undefined && !Number.isInteger(body.cupboards)) || (body.shelvesPerCupboard !== undefined && !Number.isInteger(body.shelvesPerCupboard))) {
+      updErr.textContent = 'Racks and shelves must be whole numbers.'; updErr.hidden = false; return;
+    }
+    if (!Object.keys(body).length) { updErr.textContent = 'Nothing was changed.'; updErr.hidden = false; return; }
+    try { await api('PATCH', '/api/customers/' + updRec.id, body); updDlg.close(); await loadHistory(); }
+    catch (err) { updErr.textContent = err.message; updErr.hidden = false; }
+  });
+
+  // =========================================================
+  // Components dialog for an existing record -> POST/DELETE /api/customers/:id/components
+  // =========================================================
+  const cmpDlg = document.getElementById('cmp-dialog'), cmpErr = document.getElementById('cmp-err'), cmpList = document.getElementById('cmp-list');
+  let cmpRec = null;
+  function renderCmp() {
+    const list = cmpRec.components || [];
+    cmpList.innerHTML = list.length ? list.map(c => `<li><span>${esc(c.name)} × ${c.qty}</span><button type="button" data-cid="${esc(c.id)}" aria-label="Remove ${esc(c.name)}">×</button></li>`).join('') : '<li><span style="color:#64748b">No extra components yet.</span></li>';
+  }
+  function openComponents(h) {
+    cmpRec = h; document.getElementById('cmp-title').textContent = `Components – ${h.customerId} ${h.customer.name}`;
+    document.getElementById('cmp-name').value = ''; document.getElementById('cmp-qty').value = 1;
+    cmpErr.hidden = true; renderCmp(); cmpDlg.showModal();
+  }
+  async function refreshCmp() { await loadHistory(); cmpRec = history.find(x => x.id === cmpRec.id) || cmpRec; renderCmp(); }
+  document.getElementById('cmp-close').addEventListener('click', () => cmpDlg.close());
+  document.getElementById('cmp-add').addEventListener('click', async () => {
+    try {
+      await api('POST', `/api/customers/${cmpRec.id}/components`, { name: document.getElementById('cmp-name').value, qty: Number(document.getElementById('cmp-qty').value) });
+      cmpErr.hidden = true; document.getElementById('cmp-name').value = ''; await refreshCmp();
+    } catch (err) { cmpErr.textContent = err.message; cmpErr.hidden = false; }
+  });
+  cmpList.addEventListener('click', async e => {
+    const b = e.target.closest('button[data-cid]'); if (!b) return;
+    try { await api('DELETE', `/api/customers/${cmpRec.id}/components/${b.dataset.cid}`); cmpErr.hidden = true; await refreshCmp(); }
+    catch (err) { cmpErr.textContent = err.message; cmpErr.hidden = false; }
+  });
+
+  // =========================================================
+  // Inspector tabs (Layout / Room / Customer / Extras)
+  // =========================================================
+  const tabBtns = Array.from(document.querySelectorAll('.tab'));
+  const panes = Array.from(document.querySelectorAll('.pane'));
+  function focusField(el) {   // reveal the pane that holds the field before focusing it
+    const p = el.closest('.pane');
+    if (p && !p.classList.contains('on')) showTab(p.id.replace('pane-', ''));
+    el.focus(); flagTabs();
+  }
+  function showTab(name) {
+    tabBtns.forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+    panes.forEach(p => p.classList.toggle('on', p.id === 'pane-' + name));
+  }
+  tabBtns.forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
+  // Tab key / validation focus into another pane switches to it, so a field is never hidden while focused.
+  document.getElementById('panel').addEventListener('focusin', e => {
+    const p = e.target.closest && e.target.closest('.pane');
+    if (p && !p.classList.contains('on')) showTab(p.id.replace('pane-', ''));
+  });
+  function flagTabs() {
+    tabBtns.forEach(t => {
+      const p = document.getElementById('pane-' + t.dataset.tab);
+      const has = p && p.querySelector('.input.invalid');
+      let d = t.querySelector('.dot');
+      if (has && !d) { d = document.createElement('i'); d.className = 'dot'; t.appendChild(d); }
+      if (!has && d) d.remove();
+    });
+  }
+  document.getElementById('panel').addEventListener('input', flagTabs);
+  document.getElementById('panel').addEventListener('focusout', () => setTimeout(flagTabs, 0));
+  document.getElementById('generate-btn').addEventListener('click', () => setTimeout(flagTabs, 0));
+
+  // =========================================================
+  // Initial state — NOTHING is rendered on load.
+  // =========================================================
+  window.addEventListener('resize', () => {
+    if (currentDesign) applyScale(currentDesign, calculateRoomMetrics(currentDesign).runs.length + 1);
+  });
+
+  setPreConfigUI();
+  route();
+  loadHistory();
+})();
+  </script>
+</body>
+</html>

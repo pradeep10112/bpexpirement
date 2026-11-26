@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exp 4 · Alter and Count</title>
+  <style>
+    :root { color-scheme: light; font-family: "Segoe UI", Arial, sans-serif; color: #172033; background: #f5f7fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px max(20px, calc((100% - 1120px) / 2)); background: #172033; color: #fff; }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    header p { margin: 4px 0 0; color: #cbd5e1; font-size: .88rem; }
+    .page-links { display: flex; gap: 16px; }
+    header a { color: #bfdbfe; font-weight: 650; text-decoration: none; }
+    main { width: min(1120px, calc(100% - 32px)); margin: 24px auto; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+    .card, .panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 2px 6px rgba(15, 23, 42, .04); }
+    .card { padding: 16px; }
+    .card span { display: block; color: #64748b; font-size: .82rem; }
+    .card strong { display: block; margin-top: 5px; font-size: 1.65rem; }
+    .panel { padding: 18px; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .toolbar > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    h2 { margin: 0; font-size: 1.05rem; }
+    input, select, button { font: inherit; }
+    .search { width: min(360px, 100%); padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 7px; }
+    button { border: 1px solid #cbd5e1; border-radius: 7px; padding: 8px 12px; background: #fff; color: #172033; font-weight: 650; cursor: pointer; }
+    button:hover { background: #eff6ff; }
+    button.primary { border-color: #1d4ed8; background: #2563eb; color: #fff; }
+    button.primary:hover { background: #1d4ed8; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 760px; font-size: .85rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+    th { color: #475569; font-size: .74rem; letter-spacing: .04em; text-transform: uppercase; }
+    td small { display: block; margin-top: 3px; color: #64748b; }
+    .empty { padding: 22px 10px; color: #64748b; text-align: center; }
+    #message { min-height: 22px; margin: 0 0 12px; color: #166534; font-size: .88rem; }
+    #message.error { color: #b91c1c; }
+    dialog { width: min(700px, calc(100% - 24px)); max-height: 90vh; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 12px; padding: 20px; box-shadow: 0 20px 50px #0f172a40; }
+    dialog::backdrop { background: #0f172a80; }
+    dialog h2 { margin-bottom: 14px; }
+    .dialog-message { min-height: 20px; margin: 0 0 12px; color: #64748b; font-size: .86rem; }
+    .dialog-message.error { color: #b91c1c; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    label { color: #334155; font-size: .82rem; font-weight: 650; }
+    .field input, .field select { width: 100%; padding: 9px; border: 1px solid #cbd5e1; border-radius: 6px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    @media (max-width: 600px) {
+      header { align-items: flex-start; flex-direction: column; }
+      .stats { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div><h1>Exp 4 · Alter and Count</h1><p>Update an existing cupboard design and count designs by customer.</p></div>
+    <nav class="page-links" aria-label="Experiments">
+      <a href="/exp2/EXP-2.html">Exp 2</a>
+      <a href="/">Exp 3</a>
+    </nav>
+  </header>
+  <main>
+    <section class="stats" aria-label="Design counts">
+      <div class="card"><span>Total designs</span><strong id="total-count">0</strong></div>
+      <div class="card"><span>Unique customers</span><strong id="customer-count">0</strong></div>
+      <div class="card"><span>Matching designs</span><strong id="shown-count">0</strong></div>
+    </section>
+    <section class="panel">
+      <div class="toolbar">
+        <h2>Customer designs</h2>
+        <div>
+          <input class="search" id="search" type="search" placeholder="Search customer, customer ID, or design ID" aria-label="Search designs">
+          <button id="refresh" type="button">Refresh</button>
+        </div>
+      </div>
+      <p id="message" role="status" aria-live="polite"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Customer</th><th>Design</th><th>Configuration</th><th>Designs for customer</th><th>Action</th></tr></thead>
+          <tbody id="records"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>No matching designs.</div>
+      </div>
+    </section>
+  </main>
+  <dialog id="alter-dialog">
+    <form id="alter-form">
+      <h2>Alter design <span id="dialog-record-id"></span></h2>
+      <p class="dialog-message" id="dialog-message" role="status" aria-live="polite"></p>
+      <div class="form-grid">
+        <div class="field"><label for="customer-name">Customer name</label><input id="customer-name" required maxlength="80"></div>
+        <div class="field"><label for="customer-phone">Phone</label><input id="customer-phone" required maxlength="30"></div>
+        <div class="field"><label for="customer-email">Email</label><input id="customer-email" type="email" maxlength="120"></div>
+        <div class="field"><label for="customer-address">Address</label><input id="customer-address" maxlength="200"></div>
+        <div class="field"><label for="cupboards">Racks / cupboards</label><input id="cupboards" type="number" min="1" step="1" required></div>
+        <div class="field"><label for="shelves">Shelves per cupboard</label><input id="shelves" type="number" min="1" step="1" required></div>
+        <div class="field"><label for="door-style">Door style</label><select id="door-style"><option value="open">Open</option><option value="closed">Hinged</option><option value="sliding">Sliding</option><option value="toplift">Top lift</option></select></div>
+        <div class="field"><label for="room-width">Room width (mm)</label><input id="room-width" type="number" min="1000" max="20000" required></div>
+        <div class="field"><label for="room-height">Room height (mm)</label><input id="room-height" type="number" min="1800" max="6000" required></div>
+        <div class="field"><label for="room-depth">Room depth (mm)</label><input id="room-depth" type="number" min="300" max="1000" required></div>
+      </div>
+      <div class="dialog-actions">
+        <button id="cancel" type="button">Cancel</button>
+        <button class="primary" id="save" type="submit">Save alteration</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    'use strict';
+    const API_BASE = location.protocol === 'file:' ? 'http://localhost:3001' : '';
+    const recordsEl = document.getElementById('records');
+    const messageEl = document.getElementById('message');
+    const dialogMessageEl = document.getElementById('dialog-message');
+    const dialog = document.getElementById('alter-dialog');
+    const form = document.getElementById('alter-form');
+    let records = [];
+    let editingRecord = null;
+    let customerCounts = new Map();
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[ch]);
+    }
+
+    async function api(path, options) {
+      const response = await fetch(API_BASE + path, options);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Request failed.');
+      return data;
+    }
+
+    function showMessage(text, isError) {
+      messageEl.textContent = text;
+      messageEl.classList.toggle('error', Boolean(isError));
+    }
+
+    function render() {
+      const query = document.getElementById('search').value.trim().toLowerCase();
+      const visible = records.filter(record => {
+        const values = [record.customer && record.customer.name, record.customerId, record.id, record.customer && record.customer.phone];
+        return values.some(value => String(value || '').toLowerCase().includes(query));
+      });
+      document.getElementById('total-count').textContent = records.length;
+      document.getElementById('customer-count').textContent = customerCounts.size;
+      document.getElementById('shown-count').textContent = visible.length;
+      document.getElementById('empty').hidden = visible.length > 0;
+      recordsEl.innerHTML = visible.map(record => {
+        const customer = record.customer || {};
+        const room = record.room || {};
+        return `<tr>
+          <td>${escapeHtml(customer.name)}<small>${escapeHtml(record.customerId)} · ${escapeHtml(customer.phone)}</small></td>
+          <td>${escapeHtml(record.id)}</td>
+          <td>${escapeHtml(record.cupboards)} cupboards · ${escapeHtml(record.shelvesPerCupboard)} shelves
+            <small>${escapeHtml(record.doorStyle)} · ${escapeHtml(room.width)} × ${escapeHtml(room.height)} × ${escapeHtml(room.depth)} mm</small></td>
+          <td>${customerCounts.get(record.customerId) || 0}</td>
+          <td><button type="button" data-alter="${escapeHtml(record.id)}">Alter</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function loadRecords() {
+      showMessage('Loading records…', false);
+      try {
+        records = await api('/api/customers');
+        customerCounts = new Map();
+        records.forEach(record => customerCounts.set(record.customerId, (customerCounts.get(record.customerId) || 0) + 1));
+        render();
+        showMessage(`Loaded ${records.length} design${records.length === 1 ? '' : 's'}.`, false);
+        return true;
+      } catch (error) {
+        showMessage(error.message + ' Start Exp 3 with "npm start" in the exp3 folder.', true);
+        return false;
+      }
+    }
+
+    function openAlter(record) {
+      editingRecord = record;
+      dialogMessageEl.textContent = '';
+      dialogMessageEl.classList.remove('error');
+      const customer = record.customer || {};
+      const room = record.room || {};
+      document.getElementById('dialog-record-id').textContent = record.id;
+      document.getElementById('customer-name').value = customer.name || '';
+      document.getElementById('customer-phone').value = customer.phone || '';
+      document.getElementById('customer-email').value = customer.email || '';
+      document.getElementById('customer-address').value = customer.address || '';
+      document.getElementById('cupboards').value = record.cupboards;
+      document.getElementById('shelves').value = record.shelvesPerCupboard;
+      document.getElementById('door-style').value = record.doorStyle || 'open';
+      document.getElementById('room-width').value = room.width;
+      document.getElementById('room-height').value = room.height;
+      document.getElementById('room-depth').value = room.depth;
+      dialog.showModal();
+    }
+
+    recordsEl.addEventListener('click', event => {
+      const button = event.target.closest('[data-alter]');
+      if (!button) return;
+      const record = records.find(item => item.id === button.dataset.alter);
+      if (record) openAlter(record);
+    });
+    document.getElementById('search').addEventListener('input', render);
+    document.getElementById('refresh').addEventListener('click', loadRecords);
+    document.getElementById('cancel').addEventListener('click', () => dialog.close());
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!editingRecord) return;
+      const saveButton = document.getElementById('save');
+      saveButton.disabled = true;
+      dialogMessageEl.textContent = 'Saving alteration…';
+      dialogMessageEl.classList.remove('error');
+      const payload = {
+        customer: {
+          name: document.getElementById('customer-name').value.trim(),
+          phone: document.getElementById('customer-phone').value.trim(),
+          email: document.getElementById('customer-email').value.trim(),
+          address: document.getElementById('customer-address').value.trim()
+        },
+        cupboards: Number(document.getElementById('cupboards').value),
+        shelvesPerCupboard: Number(document.getElementById('shelves').value),
+        doorStyle: document.getElementById('door-style').value,
+        room: {
+          width: Number(document.getElementById('room-width').value),
+          height: Number(document.getElementById('room-height').value),
+          depth: Number(document.getElementById('room-depth').value)
+        },
+        components: editingRecord.components || [],
+        variation: editingRecord.variation
+      };
+      try {
+        const result = await api('/api/customers/' + encodeURIComponent(editingRecord.id), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        dialog.close();
+        if (await loadRecords()) showMessage(result.changed ? 'Design alteration saved.' : 'No design values changed.', false);
+      } catch (error) {
+        dialogMessageEl.textContent = error.message;
+        dialogMessageEl.classList.add('error');
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+
+    loadRecords();
+  </script>
+</body>
+</html>

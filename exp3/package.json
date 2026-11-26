@@ -1,0 +1,8 @@
+{
+  "name": "library-cupboard-designer-exp3",
+  "version": "3.0.0",
+  "description": "Exp 3 - customer Update / Alter / Components / Delete backend. Writes through to the Exp 2 data file.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^4.19.2" }
+}
